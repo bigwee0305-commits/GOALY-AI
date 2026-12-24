@@ -1,0 +1,120 @@
+import type { GetProfileResponse } from '../api/contracts.js';
+import { API_MODE } from '../api/client.js';
+import { api } from '../api/index.js';
+import type { ApiMode } from '../api/client.js';
+import {
+  createEndpointClientError,
+  normalizeEndpointError,
+  type EndpointClientError,
+} from '../api/errors.js';
+import {
+  getTelegramWebApp,
+  isTelegramServerlessAvailable,
+  readTelegramRuntimeSnapshot,
+  type TelegramRuntimeSnapshot,
+  type TelegramWebAppSurface,
+} from './telegram-runtime.js';
+
+export type SessionStatus = 'initializing' | 'ready' | 'unavailable' | 'error';
+
+export interface SessionState {
+  mode: ApiMode;
+  status: SessionStatus;
+  profile?: GetProfileResponse['user'];
+  error?: EndpointClientError;
+  telegram?: TelegramRuntimeSnapshot;
+}
+
+export interface SessionBootstrap {
+  getSnapshot: () => SessionState;
+  subscribe: (listener: () => void) => () => void;
+  start: () => Promise<void>;
+  retry: () => Promise<void>;
+}
+
+export interface CreateSessionBootstrapOptions {
+  mode: ApiMode;
+  loadProfile?: () => Promise<GetProfileResponse>;
+  getWebApp?: () => TelegramWebAppSurface | undefined;
+}
+
+export function createSessionBootstrap({
+  mode,
+  loadProfile = api.getProfile,
+  getWebApp = getTelegramWebApp,
+}: CreateSessionBootstrapOptions): SessionBootstrap {
+  let state: SessionState = { mode, status: 'initializing' };
+  let requestId = 0;
+  let inFlight: Promise<void> | undefined;
+  const listeners = new Set<() => void>();
+
+  const publish = (next: SessionState) => {
+    state = next;
+    for (const listener of [...listeners]) listener();
+  };
+
+  const run = (): Promise<void> => {
+    const currentRequestId = ++requestId;
+    publish({ mode, status: 'initializing' });
+
+    const task = (async () => {
+      let telegram: TelegramRuntimeSnapshot | undefined;
+      try {
+        if (mode === 'telegram') {
+          const webApp = getWebApp();
+          if (!isTelegramServerlessAvailable(webApp)) {
+            if (currentRequestId === requestId) {
+              publish({
+                mode,
+                status: 'unavailable',
+                error: createEndpointClientError(
+                  'platform',
+                  'Telegram Mini App muhiti topilmadi. Ilovani Telegram ichida oching.',
+                  { type: 'TELEGRAM_SDK_UNAVAILABLE' },
+                ),
+              });
+            }
+            return;
+          }
+
+          webApp?.ready?.();
+          telegram = readTelegramRuntimeSnapshot(webApp);
+        }
+
+        const response = await loadProfile();
+        if (currentRequestId === requestId) {
+          publish({ mode, status: 'ready', profile: response.user, ...(telegram ? { telegram } : {}) });
+        }
+      } catch (error) {
+        if (currentRequestId === requestId) {
+          publish({ mode, status: 'error', error: normalizeEndpointError(error), ...(telegram ? { telegram } : {}) });
+        }
+      }
+    })().finally(() => {
+      if (inFlight === task) inFlight = undefined;
+    });
+
+    inFlight = task;
+    return task;
+  };
+
+  return {
+    getSnapshot: () => state,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    start() {
+      if (state.status === 'ready') return Promise.resolve();
+      if (inFlight) return inFlight;
+      return run();
+    },
+    retry() {
+      return run();
+    },
+  };
+}
+
+export function createDefaultSessionBootstrap(): SessionBootstrap {
+  return createSessionBootstrap({ mode: API_MODE });
+}

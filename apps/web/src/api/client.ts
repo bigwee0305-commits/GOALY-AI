@@ -37,6 +37,7 @@ const mode = resolveApiMode({
   mode: import.meta.env.VITE_GOALY_API_MODE,
   isProduction: import.meta.env.PROD,
 });
+export const API_MODE = mode;
 const transport = createApiClient({ mode });
 
 export function callEndpoint<Name extends EndpointName>(
