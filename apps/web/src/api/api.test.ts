@@ -106,6 +106,36 @@ describe('explicit mock adapter', () => {
     expect(result.items[0]).toMatchObject({ title: 'Read 20 pages', goal_title: 'Read 12 books' });
   });
 
+  it('submits a task check-in and refreshes deterministic today progress', async () => {
+    const adapter = createMockAdapter();
+    const result = await adapter.call('createCheckIn', {
+      goal_id: '00000000-0000-4000-8000-000000000101',
+      task_id: '00000000-0000-4000-8000-000000000201',
+      status: 'done', value_delta: 20, recorded_value: null, note: null,
+      occurred_on: '2026-12-24', idempotency_key: '00000000-0000-4000-8000-000000000301',
+    });
+    expect(result.check_in).toMatchObject({ status: 'done', value_delta: 20, entry_type: 'cumulative' });
+    await expect(adapter.call('createCheckIn', {
+      goal_id: '00000000-0000-4000-8000-000000000101', task_id: '00000000-0000-4000-8000-000000000201',
+      status: 'done', value_delta: 20, recorded_value: null, note: null, occurred_on: '2026-12-24',
+      idempotency_key: '00000000-0000-4000-8000-000000000301',
+    })).resolves.toMatchObject({ idempotent_replay: true, check_in: { id: result.check_in.id } });
+    await expect(adapter.call('getTodayTasks', {})).resolves.toMatchObject({
+      summary: { total: 1, completed: 1, remaining: 0 },
+      items: [{ today_total_delta: 20, today_check_ins: [{ id: result.check_in.id }] }],
+    });
+  });
+
+  it('returns configured task and check-in API errors', async () => {
+    await expect(createMockAdapter({ failEndpoint: 'getTodayTasks' }).call('getTodayTasks', {}))
+      .rejects.toMatchObject({ kind: 'endpoint', code: 'MOCK_ERROR' });
+    await expect(createMockAdapter({ failEndpoint: 'createCheckIn' }).call('createCheckIn', {
+      goal_id: '00000000-0000-4000-8000-000000000101', task_id: null, status: 'done',
+      value_delta: null, recorded_value: null, note: null, occurred_on: '2026-12-24',
+      idempotency_key: '00000000-0000-4000-8000-000000000301',
+    })).rejects.toMatchObject({ kind: 'endpoint', code: 'MOCK_ERROR' });
+  });
+
   it('returns synthetic stats', async () => {
     const result = await createMockAdapter().call('getStats', { range: '30d' });
     expect(result).toMatchObject({

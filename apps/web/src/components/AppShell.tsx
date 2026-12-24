@@ -27,6 +27,14 @@ function NavigationIcon({ screen }: { screen: AppScreen }) {
       </svg>
     );
   }
+  if (screen === 'tasks') {
+    return (
+      <svg aria-hidden="true" className="size-5" fill="none" viewBox="0 0 24 24">
+        <path d="M8 5h11M8 12h11M8 19h11" stroke="currentColor" strokeLinecap="round" strokeWidth="1.7" />
+        <path d="m3.5 5 .8.8L5.8 4m-2.3 8 .8.8 1.5-1.8m-2.3 8 .8.8 1.5-1.8" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.7" />
+      </svg>
+    );
+  }
   return (
     <svg aria-hidden="true" className="size-5" fill="none" viewBox="0 0 24 24">
       <circle cx="12" cy="8" r="3.5" stroke="currentColor" strokeWidth="1.7" />
@@ -69,7 +77,7 @@ export function AppShell({ screen, onNavigate, firstName, mode, children }: AppS
       </main>
 
       <nav aria-label="Asosiy navigatsiya" className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-800 bg-slate-950/95 px-3 pb-[max(env(safe-area-inset-bottom),0.5rem)] pt-2 backdrop-blur md:sticky md:bottom-3 md:mx-auto md:mb-3 md:w-fit md:rounded-2xl md:border md:px-4">
-        <ul className="mx-auto grid max-w-xl grid-cols-3 gap-1 md:min-w-[28rem]">
+        <ul className="mx-auto grid max-w-2xl grid-cols-4 gap-1 md:min-w-[36rem]">
           {NAV_ITEMS.map((item) => {
             const active = screen === item.id;
             return (

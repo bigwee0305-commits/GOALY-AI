@@ -27,6 +27,8 @@ export const api = {
   deleteGoal: (goalId: string) => call(ENDPOINT_NAMES.deleteGoal, { goal_id: goalId }),
   getTodayTasks: (input: EndpointInput<'getTodayTasks'> = {}) =>
     call(ENDPOINT_NAMES.getTodayTasks, input),
+  createCheckIn: (goalId: string, input: Omit<EndpointInput<'createCheckIn'>, 'goal_id'>) =>
+    call(ENDPOINT_NAMES.createCheckIn, { goal_id: goalId, ...input }),
   getStats: (input: EndpointInput<'getStats'> = { range: '30d' }) =>
     call(ENDPOINT_NAMES.getStats, input),
 };

@@ -6,6 +6,7 @@ import { SurfaceCard } from './components/ui.js';
 import { GoalsScreen } from './screens/GoalsScreen.js';
 import { HomeScreen } from './screens/HomeScreen.js';
 import { ProfileScreen } from './screens/ProfileScreen.js';
+import { TasksScreen } from './screens/TasksScreen.js';
 import { useSession } from './session/SessionProvider.js';
 
 function SessionStatusPanel({
@@ -78,6 +79,7 @@ export function App() {
   const content = {
     home: <HomeScreen firstName={session.profile.first_name} mode={session.mode} onNavigate={navigate} />,
     goals: <GoalsScreen mode={session.mode} />,
+    tasks: <TasksScreen mode={session.mode} />,
     profile: <ProfileScreen mode={session.mode} profile={session.profile} />,
   }[screen];
 

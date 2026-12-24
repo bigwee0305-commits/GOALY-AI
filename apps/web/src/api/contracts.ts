@@ -3,6 +3,8 @@ import type {
   ListGoalsResponse,
   CreateGoalInput,
   CreateGoalResponse,
+  CreateCheckInInput,
+  CheckInMutationResponse,
   DeleteGoalResponse,
   GoalDetailResponse,
   UpdateGoalRequest,
@@ -22,6 +24,7 @@ export const ENDPOINT_NAMES = {
   updateGoal: 'updateGoal',
   deleteGoal: 'deleteGoal',
   getTodayTasks: 'getTodayTasks',
+  createCheckIn: 'createCheckIn',
   getStats: 'getStats',
 } as const;
 
@@ -37,6 +40,7 @@ export interface EndpointInputMap {
   updateGoal: { goal_id: string } & UpdateGoalRequest;
   deleteGoal: { goal_id: string };
   getTodayTasks: TodayTasksQuery;
+  createCheckIn: { goal_id: string } & CreateCheckInInput;
   getStats: StatsOverviewQuery;
 }
 
@@ -48,6 +52,7 @@ export interface EndpointResultMap {
   updateGoal: UpdateGoalResponse;
   deleteGoal: DeleteGoalResponse;
   getTodayTasks: TodayTasksResponse;
+  createCheckIn: CheckInMutationResponse;
   getStats: StatsOverviewResponse;
 }
 

@@ -1,5 +1,6 @@
 import type {
   CreateGoalInput,
+  CheckIn,
   GoalSummary,
   UserPublic,
 } from '@goaly/shared';
@@ -111,6 +112,7 @@ const SYNTHETIC_MILESTONE = {
 
 export function createMockAdapter(options: MockAdapterOptions = {}): EndpointTransport {
   let goals: GoalSummary[] = [SYNTHETIC_GOAL];
+  let todayCheckIns: CheckIn[] = [];
   let nextId = 102;
   const now = '2026-01-01T00:00:00.000Z';
   return {
@@ -174,8 +176,81 @@ export function createMockAdapter(options: MockAdapterOptions = {}): EndpointTra
           goal,
           milestones: goal.id === SYNTHETIC_GOAL.id ? [SYNTHETIC_MILESTONE] : [],
           tasks: [],
-          recent_check_ins: [],
+          recent_check_ins: todayCheckIns.filter((item) => item.goal_id === goal.id).slice(-50).reverse(),
           metrics: { progress_percent: goal.progress_percent, pace_status: goal.pace_status, days_remaining: goal.days_remaining, required_daily_rate: null, current_daily_rate: null, streak_days: 0 },
+        } as unknown as EndpointResult<Name>;
+      }
+      if (name === 'getTodayTasks') {
+        const query = input as EndpointInput<'getTodayTasks'>;
+        const date = query.date ?? SYNTHETIC_TODAY.date;
+        const task = SYNTHETIC_TODAY.items[0]!;
+        const checkIns = todayCheckIns.filter((item) => item.task_id === task.id && item.occurred_on === date);
+        const totalDelta = checkIns.reduce((sum, item) => sum + (item.value_delta ?? 0), 0);
+        const hasAction = checkIns.some((item) => item.status === 'done' || item.status === 'partial');
+        const completed = hasAction && (task.progress_mode !== 'cumulative' || task.target_amount === null || totalDelta >= task.target_amount);
+        return {
+          ...SYNTHETIC_TODAY,
+          date,
+          summary: { total: 1, completed: completed ? 1 : 0, remaining: completed ? 0 : 1 },
+          items: [{ ...task, today_check_ins: checkIns, today_total_delta: totalDelta }],
+        } as unknown as EndpointResult<Name>;
+      }
+      if (name === 'createCheckIn') {
+        const data = input as EndpointInput<'createCheckIn'>;
+        const goal = goals.find((item) => item.id === data.goal_id);
+        if (!goal) throw createEndpointClientError('endpoint', 'Maqsad topilmadi', { type: 'ENDPOINT_ERROR', code: 'NOT_FOUND' });
+        const taskId = data.task_id ?? null;
+        const task = taskId === SYNTHETIC_TODAY.items[0]!.id ? SYNTHETIC_TODAY.items[0] : undefined;
+        if (taskId && !task) throw createEndpointClientError('endpoint', 'Vazifa topilmadi', { type: 'ENDPOINT_ERROR', code: 'NOT_FOUND' });
+        if (task && task.goal_id !== goal.id) throw createEndpointClientError('endpoint', 'Vazifa topilmadi', { type: 'ENDPOINT_ERROR', code: 'NOT_FOUND' });
+        const previous = todayCheckIns.find((item) => item.idempotency_key === data.idempotency_key);
+        if (previous) {
+          return {
+            check_in: previous,
+            goal_progress: {
+              goal_id: goal.id,
+              current_value: goal.current_value,
+              target_value: goal.target_value,
+              progress_percent: goal.progress_percent,
+              pace_status: goal.pace_status,
+              goal_completed: goal.current_value >= goal.target_value,
+            },
+            idempotent_replay: true,
+          } as unknown as EndpointResult<Name>;
+        }
+        const checkIn: CheckIn = {
+          id: `00000000-0000-4000-8000-${String(nextId++).padStart(12, '0')}`,
+          user_id: SYNTHETIC_USER.id,
+          goal_id: goal.id,
+          task_id: taskId,
+          task_title_snapshot: task?.title ?? null,
+          entry_type: task?.progress_mode ?? goal.metric_mode,
+          occurred_on: data.occurred_on,
+          status: data.status,
+          value_delta: data.value_delta ?? null,
+          recorded_value: data.recorded_value ?? null,
+          note: data.note ?? null,
+          idempotency_key: data.idempotency_key,
+          voided_at: null,
+          created_at: now,
+          updated_at: now,
+        };
+        todayCheckIns = [...todayCheckIns, checkIn];
+        const currentValue = checkIn.recorded_value ?? goal.current_value + (checkIn.value_delta ?? 0);
+        goals = goals.map((item) => item.id === goal.id
+          ? { ...item, current_value: currentValue, progress_percent: Math.min(100, Math.round((currentValue / Math.max(1, item.target_value)) * 100)), updated_at: now }
+          : item);
+        return {
+          check_in: checkIn,
+          goal_progress: {
+            goal_id: goal.id,
+            current_value: currentValue,
+            target_value: goal.target_value,
+            progress_percent: Math.min(100, Math.round((currentValue / Math.max(1, goal.target_value)) * 100)),
+            pace_status: goal.pace_status,
+            goal_completed: currentValue >= goal.target_value,
+          },
+          idempotent_replay: false,
         } as unknown as EndpointResult<Name>;
       }
       if (name === 'updateGoal') {
@@ -196,7 +271,7 @@ export function createMockAdapter(options: MockAdapterOptions = {}): EndpointTra
         goals = goals.filter((goal) => goal.id !== goal_id);
         return { id: goal_id, status: 'archived', deleted_at: now } as EndpointResult<Name>;
       }
-      if (name === 'getProfile' || name === 'getTodayTasks' || name === 'getStats') {
+      if (name === 'getProfile' || name === 'getStats') {
         return MOCK_RESULTS[name as keyof typeof MOCK_RESULTS] as EndpointResult<Name>;
       }
       throw createEndpointClientError('unknown', `Unknown mock endpoint: ${String(name)}.`);
