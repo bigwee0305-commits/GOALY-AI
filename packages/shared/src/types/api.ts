@@ -1,0 +1,202 @@
+import type { z } from 'zod';
+import type {
+  createCheckInRequestSchema,
+  createGoalSchema,
+  createTaskSchema,
+  listGoalsQuerySchema,
+  resolvedCheckInInputSchema,
+  statsOverviewQuerySchema,
+  telegramAuthRequestSchema,
+  todayTasksQuerySchema,
+  updateCheckInRequestSchema,
+  updateGoalSchema,
+  updateTaskSchema,
+  updateUserSettingsSchema,
+} from '../schemas/index.js';
+import type { CheckIn, Goal, Milestone, PaceStatus, Task, UserPublic } from './domain.js';
+
+export interface ApiSuccessResponse<T> {
+  ok: true;
+  data: T;
+}
+
+export interface ApiErrorDetail {
+  field: string;
+  message: string;
+}
+
+export interface ApiErrorResponse {
+  ok: false;
+  error: {
+    code: string;
+    message: string;
+    details?: ApiErrorDetail[];
+  };
+}
+
+export type ApiResponse<T> = ApiSuccessResponse<T> | ApiErrorResponse;
+
+export interface HealthResponse {
+  status: 'ok';
+  service: string;
+  version: string;
+  environment: string;
+  timestamp: string;
+}
+
+// Auth & User contracts
+export type TelegramAuthRequest = z.infer<typeof telegramAuthRequestSchema>;
+export interface TelegramAuthResponse {
+  token: string;
+  expires_at: string;
+  user: UserPublic;
+}
+
+export type UpdateUserSettingsRequest = z.infer<typeof updateUserSettingsSchema>;
+export interface UpdateUserSettingsResponse {
+  user: UserPublic;
+}
+
+// Goal contracts
+export type ListGoalsQuery = z.infer<typeof listGoalsQuerySchema>;
+export type CreateGoalRequest = z.infer<typeof createGoalSchema>;
+export type CreateGoalInput = z.input<typeof createGoalSchema>;
+export type UpdateGoalRequest = z.infer<typeof updateGoalSchema>;
+
+export interface GoalMetrics {
+  progress_percent: number;
+  pace_status: PaceStatus;
+  days_remaining: number;
+  required_daily_rate: number | null;
+  current_daily_rate: number | null;
+  streak_days: number;
+  in_target_band?: boolean;
+}
+
+export interface GoalSummary extends Goal {
+  progress_percent: number;
+  pace_status: PaceStatus;
+  days_remaining: number;
+  active_task_count: number;
+}
+
+export interface ListGoalsResponse {
+  items: GoalSummary[];
+  next_cursor: string | null;
+}
+
+export interface CreateGoalResponse {
+  goal: Goal;
+  milestones: Milestone[];
+  tasks: Task[];
+  notices: string[];
+}
+
+export interface GoalDetailResponse {
+  goal: Goal;
+  milestones: Milestone[];
+  tasks: Task[];
+  recent_check_ins: CheckIn[];
+  metrics: GoalMetrics;
+}
+
+export interface UpdateGoalResponse {
+  goal: Goal;
+  recalculated: boolean;
+}
+
+export interface DeleteGoalResponse {
+  id: string;
+  status: 'archived';
+  deleted_at: string;
+}
+
+// Task contracts
+export type CreateTaskRequest = z.infer<typeof createTaskSchema>;
+export type CreateTaskInput = z.input<typeof createTaskSchema>;
+export type UpdateTaskRequest = z.infer<typeof updateTaskSchema>;
+export type TodayTasksQuery = z.infer<typeof todayTasksQuerySchema>;
+
+export interface TodayTaskItem {
+  id: string;
+  goal_id: string;
+  goal_title: string;
+  title: string;
+  recurrence_type: Task['recurrence_type'];
+  progress_mode: Task['progress_mode'];
+  target_amount: number | null;
+  unit: string | null;
+  due_date: string | null;
+  is_overdue: boolean;
+  today_check_ins: CheckIn[];
+  today_total_delta: number;
+}
+
+export interface TodayTasksResponse {
+  date: string;
+  timezone: string;
+  summary: {
+    total: number;
+    completed: number;
+    remaining: number;
+  };
+  items: TodayTaskItem[];
+}
+
+// Check-in contracts
+export type CreateCheckInRequest = z.infer<typeof createCheckInRequestSchema>;
+export type CreateCheckInInput = z.input<typeof createCheckInRequestSchema>;
+export type ResolvedCheckInInput = z.infer<typeof resolvedCheckInInputSchema>;
+export type UpdateCheckInRequest = z.infer<typeof updateCheckInRequestSchema>;
+
+export interface GoalProgressSnapshot {
+  goal_id: string;
+  current_value: number;
+  target_value: number;
+  progress_percent: number;
+  pace_status: PaceStatus;
+  goal_completed: boolean;
+}
+
+export interface CheckInMutationResponse {
+  check_in: CheckIn;
+  goal_progress: GoalProgressSnapshot;
+  idempotent_replay: boolean;
+}
+
+export interface VoidCheckInResponse {
+  id: string;
+  voided_at: string;
+  goal_progress: GoalProgressSnapshot;
+}
+
+// Stats contracts
+export type StatsOverviewQuery = z.infer<typeof statsOverviewQuerySchema>;
+
+export interface DailyStatsPoint {
+  date: string;
+  completed_tasks: number;
+  partial_tasks: number;
+  skipped_tasks: number;
+}
+
+export interface StatsOverviewResponse {
+  timezone: string;
+  active_goals_count: number;
+  completed_goals_count: number;
+  today: {
+    completed: number;
+    total: number;
+    completion_rate: number;
+  };
+  streak: {
+    current_days: number;
+    longest_days: number;
+  };
+  goals_pace_breakdown: {
+    ahead: number;
+    on_track: number;
+    behind: number;
+  };
+  daily_series: DailyStatsPoint[];
+}

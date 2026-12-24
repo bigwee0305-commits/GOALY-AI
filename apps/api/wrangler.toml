@@ -1,0 +1,10 @@
+name = "goaly-api"
+main = "src/index.ts"
+compatibility_date = "2025-05-01"
+
+[vars]
+APP_ENV = "development"
+
+# Keyingi bosqichlarda qo'shiladi:
+# [triggers]
+# crons = ["*/15 * * * *"]

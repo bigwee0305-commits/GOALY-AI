@@ -1,0 +1,28 @@
+{
+  "name": "goaly-ai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "GOALY AI — Telegram Bot and Telegram Mini App for personal goal planning and tracking",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  },
+  "scripts": {
+    "dev:web": "npm run dev --workspace=@goaly/web",
+    "dev:api": "npm run dev --workspace=@goaly/api",
+    "build": "npm run build --workspace=@goaly/shared && npm run build --workspace=@goaly/web && npm run build --workspace=@goaly/api",
+    "build:web": "npm run build --workspace=@goaly/web",
+    "build:api": "npm run build --workspace=@goaly/api",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "db:generate": "npm run db:generate --workspace=@goaly/api"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3",
+    "vitest": "^4.1.12"
+  }
+}

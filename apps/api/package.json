@@ -1,0 +1,25 @@
+{
+  "name": "@goaly/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "build": "tsc --noEmit && wrangler deploy --dry-run --outdir dist",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json --noEmit",
+    "test": "vitest run",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate"
+  },
+  "dependencies": {
+    "@goaly/shared": "*",
+    "@neondatabase/serverless": "^1.0.0",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^4.7.10"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250501.0",
+    "drizzle-kit": "^0.31.1",
+    "wrangler": "^4.16.0"
+  }
+}

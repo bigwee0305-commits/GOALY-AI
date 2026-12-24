@@ -1,0 +1,1336 @@
+{
+  "id": "13f05751-8e22-4572-9460-b7750d264ba4",
+  "prevId": "00000000-0000-0000-0000-000000000000",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.check_ins": {
+      "name": "check_ins",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "goal_id": {
+          "name": "goal_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "task_id": {
+          "name": "task_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "task_title_snapshot": {
+          "name": "task_title_snapshot",
+          "type": "varchar(160)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "entry_type": {
+          "name": "entry_type",
+          "type": "varchar(16)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "occurred_on": {
+          "name": "occurred_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "varchar(16)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "value_delta": {
+          "name": "value_delta",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "recorded_value": {
+          "name": "recorded_value",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "note": {
+          "name": "note",
+          "type": "varchar(300)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "idempotency_key": {
+          "name": "idempotency_key",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "voided_at": {
+          "name": "voided_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "idx_checkins_user_goal_active": {
+          "name": "idx_checkins_user_goal_active",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "goal_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "entry_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "occurred_on",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"check_ins\".\"voided_at\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_checkins_user_date_active": {
+          "name": "idx_checkins_user_date_active",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "occurred_on",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"check_ins\".\"voided_at\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_checkins_task_date_active": {
+          "name": "idx_checkins_task_date_active",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "task_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "occurred_on",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"check_ins\".\"task_id\" IS NOT NULL AND \"check_ins\".\"voided_at\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "fk_checkins_goal_user": {
+          "name": "fk_checkins_goal_user",
+          "tableFrom": "check_ins",
+          "tableTo": "goals",
+          "columnsFrom": [
+            "goal_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "id",
+            "user_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "uq_checkins_user_idempotency": {
+          "name": "uq_checkins_user_idempotency",
+          "nullsNotDistinct": false,
+          "columns": [
+            "user_id",
+            "idempotency_key"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "chk_checkins_entry_type": {
+          "name": "chk_checkins_entry_type",
+          "value": "\"check_ins\".\"entry_type\" IN ('cumulative', 'measurement', 'habit')"
+        },
+        "chk_checkins_status": {
+          "name": "chk_checkins_status",
+          "value": "\"check_ins\".\"status\" IN ('done', 'partial', 'skipped')"
+        },
+        "chk_checkins_idempotency_nonempty": {
+          "name": "chk_checkins_idempotency_nonempty",
+          "value": "length(btrim(\"check_ins\".\"idempotency_key\")) > 0"
+        },
+        "chk_checkins_no_measurement_partial": {
+          "name": "chk_checkins_no_measurement_partial",
+          "value": "(\"check_ins\".\"entry_type\" <> 'measurement') OR (\"check_ins\".\"status\" <> 'partial')"
+        },
+        "chk_checkins_cumulative_values": {
+          "name": "chk_checkins_cumulative_values",
+          "value": "(\"check_ins\".\"entry_type\" <> 'cumulative') OR ((\"check_ins\".\"status\" IN ('done', 'partial') AND \"check_ins\".\"value_delta\" > 0 AND \"check_ins\".\"recorded_value\" IS NULL) OR (\"check_ins\".\"status\" = 'skipped' AND \"check_ins\".\"value_delta\" IS NULL AND \"check_ins\".\"recorded_value\" IS NULL))"
+        },
+        "chk_checkins_measurement_values": {
+          "name": "chk_checkins_measurement_values",
+          "value": "(\"check_ins\".\"entry_type\" <> 'measurement') OR ((\"check_ins\".\"status\" = 'done' AND \"check_ins\".\"recorded_value\" IS NOT NULL AND \"check_ins\".\"value_delta\" IS NULL) OR (\"check_ins\".\"status\" = 'skipped' AND \"check_ins\".\"recorded_value\" IS NULL AND \"check_ins\".\"value_delta\" IS NULL))"
+        },
+        "chk_checkins_habit_values": {
+          "name": "chk_checkins_habit_values",
+          "value": "(\"check_ins\".\"entry_type\" <> 'habit') OR (\"check_ins\".\"value_delta\" IS NULL AND \"check_ins\".\"recorded_value\" IS NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.goals": {
+      "name": "goals",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "varchar(120)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "goal_type": {
+          "name": "goal_type",
+          "type": "varchar(24)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "metric_mode": {
+          "name": "metric_mode",
+          "type": "varchar(16)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "metric_direction": {
+          "name": "metric_direction",
+          "type": "varchar(16)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'increase'"
+        },
+        "status": {
+          "name": "status",
+          "type": "varchar(16)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'active'"
+        },
+        "priority": {
+          "name": "priority",
+          "type": "varchar(16)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'medium'"
+        },
+        "unit": {
+          "name": "unit",
+          "type": "varchar(32)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "start_value": {
+          "name": "start_value",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'0'"
+        },
+        "target_value": {
+          "name": "target_value",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "current_value": {
+          "name": "current_value",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'0'"
+        },
+        "start_date": {
+          "name": "start_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "deadline_date": {
+          "name": "deadline_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "planning_mode": {
+          "name": "planning_mode",
+          "type": "varchar(16)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'rule-based'"
+        },
+        "planning_config": {
+          "name": "planning_config",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "metadata": {
+          "name": "metadata",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "completed_at": {
+          "name": "completed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "idx_goals_user_active": {
+          "name": "idx_goals_user_active",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "deadline_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"goals\".\"deleted_at\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_goals_user_created": {
+          "name": "idx_goals_user_created",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"goals\".\"deleted_at\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "goals_user_id_users_id_fk": {
+          "name": "goals_user_id_users_id_fk",
+          "tableFrom": "goals",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "uq_goals_id_user": {
+          "name": "uq_goals_id_user",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "user_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "chk_goals_title_nonempty": {
+          "name": "chk_goals_title_nonempty",
+          "value": "length(btrim(\"goals\".\"title\")) > 0"
+        },
+        "chk_goals_unit_nonempty": {
+          "name": "chk_goals_unit_nonempty",
+          "value": "length(btrim(\"goals\".\"unit\")) > 0"
+        },
+        "chk_goals_type": {
+          "name": "chk_goals_type",
+          "value": "\"goals\".\"goal_type\" IN ('savings', 'reading', 'weight', 'language', 'running', 'business', 'custom')"
+        },
+        "chk_goals_metric_mode": {
+          "name": "chk_goals_metric_mode",
+          "value": "\"goals\".\"metric_mode\" IN ('cumulative', 'measurement', 'habit')"
+        },
+        "chk_goals_metric_direction": {
+          "name": "chk_goals_metric_direction",
+          "value": "\"goals\".\"metric_direction\" IN ('increase', 'decrease', 'maintain')"
+        },
+        "chk_goals_status": {
+          "name": "chk_goals_status",
+          "value": "\"goals\".\"status\" IN ('active', 'paused', 'completed', 'archived')"
+        },
+        "chk_goals_priority": {
+          "name": "chk_goals_priority",
+          "value": "\"goals\".\"priority\" IN ('low', 'medium', 'high')"
+        },
+        "chk_goals_planning_mode": {
+          "name": "chk_goals_planning_mode",
+          "value": "\"goals\".\"planning_mode\" IN ('rule-based', 'ai')"
+        },
+        "chk_goals_dates": {
+          "name": "chk_goals_dates",
+          "value": "\"goals\".\"deadline_date\" >= \"goals\".\"start_date\""
+        },
+        "chk_goals_maintain_measurement": {
+          "name": "chk_goals_maintain_measurement",
+          "value": "(\"goals\".\"metric_direction\" <> 'maintain') OR (\"goals\".\"metric_mode\" = 'measurement')"
+        },
+        "chk_goals_direction_values": {
+          "name": "chk_goals_direction_values",
+          "value": "((\"goals\".\"metric_direction\" <> 'increase') OR (\"goals\".\"target_value\" > \"goals\".\"start_value\")) AND ((\"goals\".\"metric_direction\" <> 'decrease') OR (\"goals\".\"target_value\" < \"goals\".\"start_value\"))"
+        },
+        "chk_goals_habit_rules": {
+          "name": "chk_goals_habit_rules",
+          "value": "(\"goals\".\"metric_mode\" <> 'habit') OR (\"goals\".\"metric_direction\" = 'increase' AND \"goals\".\"start_value\" = 0 AND \"goals\".\"target_value\" >= 1 AND \"goals\".\"target_value\" = trunc(\"goals\".\"target_value\"))"
+        },
+        "chk_goals_soft_delete_status": {
+          "name": "chk_goals_soft_delete_status",
+          "value": "(\"goals\".\"deleted_at\" IS NULL) = (\"goals\".\"status\" <> 'archived')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.milestones": {
+      "name": "milestones",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "goal_id": {
+          "name": "goal_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "varchar(140)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sort_order": {
+          "name": "sort_order",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "target_value": {
+          "name": "target_value",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "target_date": {
+          "name": "target_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "varchar(16)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "completed_at": {
+          "name": "completed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "idx_milestones_user_goal_order": {
+          "name": "idx_milestones_user_goal_order",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "goal_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sort_order",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "fk_milestones_goal_user": {
+          "name": "fk_milestones_goal_user",
+          "tableFrom": "milestones",
+          "tableTo": "goals",
+          "columnsFrom": [
+            "goal_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "id",
+            "user_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "uq_milestones_id_user_goal": {
+          "name": "uq_milestones_id_user_goal",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "user_id",
+            "goal_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "chk_milestones_title_nonempty": {
+          "name": "chk_milestones_title_nonempty",
+          "value": "length(btrim(\"milestones\".\"title\")) > 0"
+        },
+        "chk_milestones_status": {
+          "name": "chk_milestones_status",
+          "value": "\"milestones\".\"status\" IN ('pending', 'in_progress', 'completed', 'skipped')"
+        },
+        "chk_milestones_sort_order": {
+          "name": "chk_milestones_sort_order",
+          "value": "\"milestones\".\"sort_order\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.reminder_deliveries": {
+      "name": "reminder_deliveries",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "goal_id": {
+          "name": "goal_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reminder_type": {
+          "name": "reminder_type",
+          "type": "varchar(32)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scheduled_for_date": {
+          "name": "scheduled_for_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slot_key": {
+          "name": "slot_key",
+          "type": "varchar(48)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dedupe_key": {
+          "name": "dedupe_key",
+          "type": "varchar(180)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "varchar(16)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "locked_by": {
+          "name": "locked_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lease_expires_at": {
+          "name": "lease_expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "attempt_count": {
+          "name": "attempt_count",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "max_attempts": {
+          "name": "max_attempts",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 3
+        },
+        "next_retry_at": {
+          "name": "next_retry_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "telegram_message_id": {
+          "name": "telegram_message_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "error_code": {
+          "name": "error_code",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "error_message": {
+          "name": "error_message",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sent_at": {
+          "name": "sent_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "idx_reminder_claim": {
+          "name": "idx_reminder_claim",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "next_retry_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"reminder_deliveries\".\"status\" = 'pending'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_reminder_lease": {
+          "name": "idx_reminder_lease",
+          "columns": [
+            {
+              "expression": "lease_expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"reminder_deliveries\".\"status\" = 'processing'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_reminder_user_date": {
+          "name": "idx_reminder_user_date",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "scheduled_for_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "reminder_deliveries_user_id_users_id_fk": {
+          "name": "reminder_deliveries_user_id_users_id_fk",
+          "tableFrom": "reminder_deliveries",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "uq_reminder_dedupe_key": {
+          "name": "uq_reminder_dedupe_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "dedupe_key"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "chk_reminder_type": {
+          "name": "chk_reminder_type",
+          "value": "\"reminder_deliveries\".\"reminder_type\" IN ('daily_digest', 'deadline_warning', 'streak_risk')"
+        },
+        "chk_reminder_status": {
+          "name": "chk_reminder_status",
+          "value": "\"reminder_deliveries\".\"status\" IN ('pending', 'processing', 'sent', 'failed', 'skipped')"
+        },
+        "chk_reminder_dedupe_nonempty": {
+          "name": "chk_reminder_dedupe_nonempty",
+          "value": "length(btrim(\"reminder_deliveries\".\"dedupe_key\")) > 0"
+        },
+        "chk_reminder_attempts": {
+          "name": "chk_reminder_attempts",
+          "value": "\"reminder_deliveries\".\"attempt_count\" >= 0 AND \"reminder_deliveries\".\"max_attempts\" >= 1 AND \"reminder_deliveries\".\"attempt_count\" <= \"reminder_deliveries\".\"max_attempts\""
+        },
+        "chk_reminder_processing_lock": {
+          "name": "chk_reminder_processing_lock",
+          "value": "(\"reminder_deliveries\".\"status\" <> 'processing') OR (\"reminder_deliveries\".\"locked_by\" IS NOT NULL AND \"reminder_deliveries\".\"lease_expires_at\" IS NOT NULL)"
+        },
+        "chk_reminder_sent_at": {
+          "name": "chk_reminder_sent_at",
+          "value": "(\"reminder_deliveries\".\"status\" <> 'sent') OR (\"reminder_deliveries\".\"sent_at\" IS NOT NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.tasks": {
+      "name": "tasks",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "goal_id": {
+          "name": "goal_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "milestone_id": {
+          "name": "milestone_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "title": {
+          "name": "title",
+          "type": "varchar(160)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recurrence_type": {
+          "name": "recurrence_type",
+          "type": "varchar(16)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scheduled_weekdays": {
+          "name": "scheduled_weekdays",
+          "type": "smallint[]",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "weekly_target_count": {
+          "name": "weekly_target_count",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "due_date": {
+          "name": "due_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "target_amount": {
+          "name": "target_amount",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "unit": {
+          "name": "unit",
+          "type": "varchar(32)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "progress_mode": {
+          "name": "progress_mode",
+          "type": "varchar(16)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "varchar(16)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'active'"
+        },
+        "sort_order": {
+          "name": "sort_order",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "idx_tasks_user_today": {
+          "name": "idx_tasks_user_today",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "recurrence_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "due_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"tasks\".\"deleted_at\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_tasks_user_goal": {
+          "name": "idx_tasks_user_goal",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "goal_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sort_order",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"tasks\".\"deleted_at\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "fk_tasks_goal_user": {
+          "name": "fk_tasks_goal_user",
+          "tableFrom": "tasks",
+          "tableTo": "goals",
+          "columnsFrom": [
+            "goal_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "id",
+            "user_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "uq_tasks_id_user_goal": {
+          "name": "uq_tasks_id_user_goal",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "user_id",
+            "goal_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "chk_tasks_title_nonempty": {
+          "name": "chk_tasks_title_nonempty",
+          "value": "length(btrim(\"tasks\".\"title\")) > 0"
+        },
+        "chk_tasks_recurrence_type": {
+          "name": "chk_tasks_recurrence_type",
+          "value": "\"tasks\".\"recurrence_type\" IN ('once', 'daily', 'weekly')"
+        },
+        "chk_tasks_progress_mode": {
+          "name": "chk_tasks_progress_mode",
+          "value": "\"tasks\".\"progress_mode\" IN ('cumulative', 'measurement', 'habit')"
+        },
+        "chk_tasks_status": {
+          "name": "chk_tasks_status",
+          "value": "\"tasks\".\"status\" IN ('active', 'completed', 'paused', 'archived')"
+        },
+        "chk_tasks_weekly_target_count": {
+          "name": "chk_tasks_weekly_target_count",
+          "value": "\"tasks\".\"weekly_target_count\" IS NULL OR (\"tasks\".\"weekly_target_count\" BETWEEN 1 AND 7)"
+        },
+        "chk_tasks_scheduled_weekdays": {
+          "name": "chk_tasks_scheduled_weekdays",
+          "value": "\"tasks\".\"scheduled_weekdays\" IS NULL OR (cardinality(\"tasks\".\"scheduled_weekdays\") BETWEEN 1 AND 7 AND \"tasks\".\"scheduled_weekdays\" <@ ARRAY[1,2,3,4,5,6,7]::smallint[])"
+        },
+        "chk_tasks_recurrence_schedule": {
+          "name": "chk_tasks_recurrence_schedule",
+          "value": "(\"tasks\".\"recurrence_type\" = 'once' AND \"tasks\".\"scheduled_weekdays\" IS NULL AND \"tasks\".\"weekly_target_count\" IS NULL) OR (\"tasks\".\"recurrence_type\" = 'daily' AND \"tasks\".\"scheduled_weekdays\" IS NULL AND \"tasks\".\"weekly_target_count\" IS NULL AND \"tasks\".\"due_date\" IS NULL) OR (\"tasks\".\"recurrence_type\" = 'weekly' AND \"tasks\".\"due_date\" IS NULL AND (\"tasks\".\"scheduled_weekdays\" IS NOT NULL OR \"tasks\".\"weekly_target_count\" IS NOT NULL) AND (\"tasks\".\"scheduled_weekdays\" IS NULL OR \"tasks\".\"weekly_target_count\" IS NULL OR cardinality(\"tasks\".\"scheduled_weekdays\") = \"tasks\".\"weekly_target_count\"))"
+        },
+        "chk_tasks_target_amount": {
+          "name": "chk_tasks_target_amount",
+          "value": "\"tasks\".\"target_amount\" IS NULL OR \"tasks\".\"target_amount\" > 0"
+        },
+        "chk_tasks_sort_order": {
+          "name": "chk_tasks_sort_order",
+          "value": "\"tasks\".\"sort_order\" >= 0"
+        },
+        "chk_tasks_soft_delete_status": {
+          "name": "chk_tasks_soft_delete_status",
+          "value": "(\"tasks\".\"deleted_at\" IS NULL) = (\"tasks\".\"status\" <> 'archived')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.users": {
+      "name": "users",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "telegram_id": {
+          "name": "telegram_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "first_name": {
+          "name": "first_name",
+          "type": "varchar(128)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "username": {
+          "name": "username",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "language_code": {
+          "name": "language_code",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'uz'"
+        },
+        "timezone": {
+          "name": "timezone",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'Asia/Tashkent'"
+        },
+        "reminder_enabled": {
+          "name": "reminder_enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "reminder_time_local": {
+          "name": "reminder_time_local",
+          "type": "varchar(5)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'09:00'"
+        },
+        "last_active_at": {
+          "name": "last_active_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "idx_users_reminders": {
+          "name": "idx_users_reminders",
+          "columns": [
+            {
+              "expression": "reminder_enabled",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "reminder_time_local",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "timezone",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"users\".\"reminder_enabled\" = true",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "uq_users_telegram_id": {
+          "name": "uq_users_telegram_id",
+          "nullsNotDistinct": false,
+          "columns": [
+            "telegram_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "chk_users_telegram_id_pos": {
+          "name": "chk_users_telegram_id_pos",
+          "value": "\"users\".\"telegram_id\" > 0"
+        },
+        "chk_users_first_name_nonempty": {
+          "name": "chk_users_first_name_nonempty",
+          "value": "length(btrim(\"users\".\"first_name\")) > 0"
+        },
+        "chk_users_reminder_time_fmt": {
+          "name": "chk_users_reminder_time_fmt",
+          "value": "\"users\".\"reminder_time_local\" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

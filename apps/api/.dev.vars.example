@@ -1,0 +1,13 @@
+# Lokal Cloudflare Workers maxfiy o'zgaruvchilari namunasi (.dev.vars ga nusxalang)
+# 0-bosqichda tashqi servislar ulanmagan; quyidagilar keyingi bosqichlar uchun tayyorlangan.
+
+APP_ENV=development
+CORS_ORIGIN=http://localhost:5173
+
+# 1-bosqich: Neon PostgreSQL
+# DATABASE_URL=postgresql://user:password@ep-example.region.aws.neon.tech/neondb?sslmode=require
+
+# 1-bosqich: Telegram Bot va initData autentifikatsiyasi
+# TELEGRAM_BOT_TOKEN=
+# TELEGRAM_WEBHOOK_SECRET=
+# JWT_SECRET=
