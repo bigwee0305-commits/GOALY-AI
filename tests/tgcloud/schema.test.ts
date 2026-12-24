@@ -52,8 +52,10 @@ describe('Telegram Serverless project config & runtime constraints', () => {
           headers: [{ path: '/*', set: { 'Referrer-Policy': 'no-referrer' } }],
         },
       });
-      // No fake schedules declared before background tasks exist
-      expect(config.schedules).toBeNull();
+      // Only the real reminder dispatcher schedule (5-field UTC cron) is declared
+      expect(config.schedules).toEqual({
+        'reminder-dispatch': { task: 'reminderDispatcher', cron: '*/5 * * * *' },
+      });
     } finally {
       process.chdir(prevCwd);
     }

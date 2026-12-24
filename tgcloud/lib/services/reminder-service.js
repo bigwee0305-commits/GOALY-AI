@@ -15,6 +15,16 @@ import { nowUtcIso } from '../validation.js';
  * 5. Telegram `403` (bot bloklangan) foydalanuvchining barcha eslatmalarini o'chiradi.
  */
 
+async function collectAllPages(fetchPage, pageSize, maxPages = 50) {
+  const all = [];
+  for (let page = 0; page < maxPages; page += 1) {
+    const batch = await fetchPage({ limit: pageSize, offset: page * pageSize });
+    all.push(...batch);
+    if (batch.length < pageSize) break;
+  }
+  return all;
+}
+
 export function createReminderService({ repos, botApi, taskService, statsService, clock, idGenerator }) {
   async function formatReminderMessage(user, reminder) {
     if (reminder.reminder_type === 'weekly_summary') {
@@ -41,7 +51,10 @@ export function createReminderService({ repos, botApi, taskService, statsService
     async scheduleDueDailyDigests({ windowMinutes = 15, limit = 200 } = {}) {
       const nowDate = clock.now();
       const nowIso = clock.nowUtcIso();
-      const users = await repos.users.listReminderEnabledUsers({ limit });
+      const users = await collectAllPages(
+        (page) => repos.users.listReminderEnabledUsers(page),
+        limit,
+      );
       let scheduled = 0;
       let duplicates = 0;
 
@@ -73,7 +86,10 @@ export function createReminderService({ repos, botApi, taskService, statsService
     async scheduleDueWeeklySummaries({ windowMinutes = 15, limit = 200 } = {}) {
       const nowDate = clock.now();
       const nowIso = clock.nowUtcIso();
-      const users = await repos.users.listWeeklySummaryEnabledUsers({ limit });
+      const users = await collectAllPages(
+        (page) => repos.users.listWeeklySummaryEnabledUsers(page),
+        limit,
+      );
       let scheduled = 0;
       let duplicates = 0;
 
@@ -103,6 +119,11 @@ export function createReminderService({ repos, botApi, taskService, statsService
       }
 
       return { checked: users.length, scheduled, duplicates };
+    },
+
+    async hasClaimablePending() {
+      const rows = await repos.reminders.findClaimablePending(clock.nowUtcIso(), 1);
+      return rows.length > 0;
     },
 
     async processPendingReminders({

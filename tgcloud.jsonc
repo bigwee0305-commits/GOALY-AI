@@ -1,5 +1,8 @@
 {
   "$schema": "./node_modules/@tgcloud/cli/schema/tgcloud.json",
+  "schedules": {
+    "reminder-dispatch": { "task": "reminderDispatcher", "cron": "*/5 * * * *" }
+  },
   "static": {
     "source": "apps/web/dist",
     "spa": true,
