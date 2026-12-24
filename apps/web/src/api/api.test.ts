@@ -71,6 +71,36 @@ describe('explicit mock adapter', () => {
     expect(result.items[0]).toMatchObject({ title: 'Read 12 books', active_task_count: 1 });
   });
 
+  it('creates, reads, updates, and deletes goals in adapter-local demo memory', async () => {
+    const adapter = createMockAdapter();
+    const created = await adapter.call('createGoal', {
+      title: 'Demo goal', goal_type: 'reading', metric_mode: 'cumulative', metric_direction: 'increase',
+      unit: 'kitob', start_value: 0, target_value: 8, start_date: '2026-01-01', deadline_date: '2026-12-31',
+      auto_plan: false,
+    });
+    expect(created.goal.title).toBe('Demo goal');
+    expect((await adapter.call('listGoals', { limit: 20 })).items[0]?.id).toBe(created.goal.id);
+    await expect(adapter.call('getGoal', { goal_id: created.goal.id })).resolves.toMatchObject({
+      goal: { title: 'Demo goal' }, milestones: [],
+    });
+    await adapter.call('updateGoal', { goal_id: created.goal.id, title: 'Updated demo goal' });
+    expect((await adapter.call('listGoals', { limit: 20 })).items[0]?.title).toBe('Updated demo goal');
+    await adapter.call('deleteGoal', { goal_id: created.goal.id });
+    expect((await adapter.call('listGoals', { limit: 20 })).items.some((goal) => goal.id === created.goal.id)).toBe(false);
+  });
+
+  it('returns details for the seeded demo goal and its milestone', async () => {
+    const result = await createMockAdapter().call('getGoal', { goal_id: '00000000-0000-4000-8000-000000000101' });
+    expect(result.milestones[0]).toMatchObject({ title: 'Birinchi 5 ta kitob', status: 'pending' });
+  });
+
+  it('returns normalized mock errors for goal mutation failures', async () => {
+    await expect(createMockAdapter({ failEndpoint: 'createGoal' }).call('createGoal', {
+      title: 'Demo goal', goal_type: 'reading', metric_mode: 'cumulative', metric_direction: 'increase',
+      unit: 'kitob', start_value: 0, target_value: 8, start_date: '2026-01-01', deadline_date: '2026-12-31',
+    })).rejects.toMatchObject({ kind: 'endpoint', code: 'MOCK_ERROR' });
+  });
+
   it('returns synthetic today tasks', async () => {
     const result = await createMockAdapter().call('getTodayTasks', {});
     expect(result.items[0]).toMatchObject({ title: 'Read 20 pages', goal_title: 'Read 12 books' });

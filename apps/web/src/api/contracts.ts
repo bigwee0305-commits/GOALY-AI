@@ -1,6 +1,12 @@
 import type {
   ListGoalsQuery,
   ListGoalsResponse,
+  CreateGoalInput,
+  CreateGoalResponse,
+  DeleteGoalResponse,
+  GoalDetailResponse,
+  UpdateGoalRequest,
+  UpdateGoalResponse,
   StatsOverviewQuery,
   StatsOverviewResponse,
   TodayTasksQuery,
@@ -11,6 +17,10 @@ import type {
 export const ENDPOINT_NAMES = {
   getProfile: 'getProfile',
   listGoals: 'listGoals',
+  createGoal: 'createGoal',
+  getGoal: 'getGoal',
+  updateGoal: 'updateGoal',
+  deleteGoal: 'deleteGoal',
   getTodayTasks: 'getTodayTasks',
   getStats: 'getStats',
 } as const;
@@ -22,6 +32,10 @@ export interface GetProfileResponse {
 export interface EndpointInputMap {
   getProfile: Record<string, never>;
   listGoals: ListGoalsQuery;
+  createGoal: CreateGoalInput;
+  getGoal: { goal_id: string };
+  updateGoal: { goal_id: string } & UpdateGoalRequest;
+  deleteGoal: { goal_id: string };
   getTodayTasks: TodayTasksQuery;
   getStats: StatsOverviewQuery;
 }
@@ -29,6 +43,10 @@ export interface EndpointInputMap {
 export interface EndpointResultMap {
   getProfile: GetProfileResponse;
   listGoals: ListGoalsResponse;
+  createGoal: CreateGoalResponse;
+  getGoal: GoalDetailResponse;
+  updateGoal: UpdateGoalResponse;
+  deleteGoal: DeleteGoalResponse;
   getTodayTasks: TodayTasksResponse;
   getStats: StatsOverviewResponse;
 }

@@ -20,6 +20,11 @@ export const api = {
   getProfile: (): Promise<GetProfileResponse> => call(ENDPOINT_NAMES.getProfile, {}),
   listGoals: (input: EndpointInput<'listGoals'> = { limit: 20 }) =>
     call(ENDPOINT_NAMES.listGoals, input),
+  createGoal: (input: EndpointInput<'createGoal'>) => call(ENDPOINT_NAMES.createGoal, input),
+  getGoal: (goalId: string) => call(ENDPOINT_NAMES.getGoal, { goal_id: goalId }),
+  updateGoal: (goalId: string, patch: Omit<EndpointInput<'updateGoal'>, 'goal_id'>) =>
+    call(ENDPOINT_NAMES.updateGoal, { goal_id: goalId, ...patch }),
+  deleteGoal: (goalId: string) => call(ENDPOINT_NAMES.deleteGoal, { goal_id: goalId }),
   getTodayTasks: (input: EndpointInput<'getTodayTasks'> = {}) =>
     call(ENDPOINT_NAMES.getTodayTasks, input),
   getStats: (input: EndpointInput<'getStats'> = { range: '30d' }) =>

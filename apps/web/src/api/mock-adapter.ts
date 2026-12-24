@@ -1,4 +1,8 @@
-import type { GoalSummary, UserPublic } from '@goaly/shared';
+import type {
+  CreateGoalInput,
+  GoalSummary,
+  UserPublic,
+} from '@goaly/shared';
 import type { EndpointInput, EndpointName, EndpointResult, EndpointTransport } from './contracts.js';
 import { createEndpointClientError } from './errors.js';
 
@@ -50,7 +54,6 @@ const SYNTHETIC_GOAL: GoalSummary = {
 };
 
 const SYNTHETIC_PROFILE = { user: SYNTHETIC_USER };
-const SYNTHETIC_GOALS = { items: [SYNTHETIC_GOAL], next_cursor: null };
 const SYNTHETIC_TODAY = {
   date: '2026-12-24',
   timezone: SYNTHETIC_USER.timezone,
@@ -88,16 +91,32 @@ const SYNTHETIC_STATS = {
 
 const MOCK_RESULTS = {
   getProfile: SYNTHETIC_PROFILE,
-  listGoals: SYNTHETIC_GOALS,
   getTodayTasks: SYNTHETIC_TODAY,
   getStats: SYNTHETIC_STATS,
-} satisfies { [Name in EndpointName]: EndpointResult<Name> };
+};
+
+const SYNTHETIC_MILESTONE = {
+  id: '00000000-0000-4000-8000-000000000111',
+  user_id: SYNTHETIC_USER.id,
+  goal_id: SYNTHETIC_GOAL.id,
+  title: 'Birinchi 5 ta kitob',
+  sort_order: 0,
+  target_value: 500,
+  target_date: '2026-06-30',
+  status: 'pending' as const,
+  completed_at: null,
+  created_at: '2026-01-01T00:00:00.000Z',
+  updated_at: '2026-01-01T00:00:00.000Z',
+};
 
 export function createMockAdapter(options: MockAdapterOptions = {}): EndpointTransport {
+  let goals: GoalSummary[] = [SYNTHETIC_GOAL];
+  let nextId = 102;
+  const now = '2026-01-01T00:00:00.000Z';
   return {
     async call<Name extends EndpointName>(
       name: Name,
-      _input: EndpointInput<Name>,
+      input: EndpointInput<Name>,
     ): Promise<EndpointResult<Name>> {
       if (options.failEndpoint === name) {
         throw createEndpointClientError('endpoint', `Synthetic ${name} failure.`, {
@@ -107,11 +126,80 @@ export function createMockAdapter(options: MockAdapterOptions = {}): EndpointTra
         });
       }
 
-      if (!Object.hasOwn(MOCK_RESULTS, name)) {
-        throw createEndpointClientError('unknown', `Unknown mock endpoint: ${String(name)}.`);
+      if (name === 'listGoals') {
+        const query = input as EndpointInput<'listGoals'>;
+        return { items: goals.slice(0, Number(query.limit ?? 20)), next_cursor: null } as unknown as EndpointResult<Name>;
       }
-
-      return MOCK_RESULTS[name] as EndpointResult<Name>;
+      if (name === 'createGoal') {
+        const data = input as CreateGoalInput;
+        const id = `00000000-0000-4000-8000-${String(nextId++).padStart(12, '0')}`;
+        const goal = {
+          id,
+          user_id: SYNTHETIC_USER.id,
+          title: data.title,
+          description: data.description ?? null,
+          goal_type: data.goal_type,
+          metric_mode: data.metric_mode,
+          metric_direction: data.metric_direction,
+          status: 'active' as const,
+          priority: data.priority ?? 'medium',
+          unit: data.unit,
+          start_value: data.start_value,
+          target_value: data.target_value,
+          current_value: data.start_value,
+          start_date: data.start_date,
+          deadline_date: data.deadline_date,
+          planning_mode: data.planning_mode ?? 'rule-based',
+          planning_config: data.planning_config ?? {},
+          completed_at: null,
+          deleted_at: null,
+          created_at: now,
+          updated_at: now,
+        };
+        const summary: GoalSummary = {
+          ...goal,
+          progress_percent: 0,
+          pace_status: 'on_track',
+          days_remaining: 0,
+          active_task_count: 0,
+        };
+        goals = [summary, ...goals];
+        return { goal, milestones: [], tasks: [], notices: [] } as unknown as EndpointResult<Name>;
+      }
+      if (name === 'getGoal') {
+        const { goal_id } = input as EndpointInput<'getGoal'>;
+        const goal = goals.find((item) => item.id === goal_id);
+        if (!goal) throw createEndpointClientError('endpoint', 'Maqsad topilmadi', { type: 'ENDPOINT_ERROR', code: 'NOT_FOUND' });
+        return {
+          goal,
+          milestones: goal.id === SYNTHETIC_GOAL.id ? [SYNTHETIC_MILESTONE] : [],
+          tasks: [],
+          recent_check_ins: [],
+          metrics: { progress_percent: goal.progress_percent, pace_status: goal.pace_status, days_remaining: goal.days_remaining, required_daily_rate: null, current_daily_rate: null, streak_days: 0 },
+        } as unknown as EndpointResult<Name>;
+      }
+      if (name === 'updateGoal') {
+        const { goal_id, ...patch } = input as EndpointInput<'updateGoal'>;
+        let updated: GoalSummary | undefined;
+        goals = goals.map((goal) => {
+          if (goal.id !== goal_id) return goal;
+          updated = { ...goal, ...patch, updated_at: now };
+          return updated;
+        });
+        if (!updated) throw createEndpointClientError('endpoint', 'Maqsad topilmadi', { type: 'ENDPOINT_ERROR', code: 'NOT_FOUND' });
+        return { goal: updated, recalculated: false } as unknown as EndpointResult<Name>;
+      }
+      if (name === 'deleteGoal') {
+        const { goal_id } = input as EndpointInput<'deleteGoal'>;
+        const existing = goals.find((goal) => goal.id === goal_id);
+        if (!existing) throw createEndpointClientError('endpoint', 'Maqsad topilmadi', { type: 'ENDPOINT_ERROR', code: 'NOT_FOUND' });
+        goals = goals.filter((goal) => goal.id !== goal_id);
+        return { id: goal_id, status: 'archived', deleted_at: now } as EndpointResult<Name>;
+      }
+      if (name === 'getProfile' || name === 'getTodayTasks' || name === 'getStats') {
+        return MOCK_RESULTS[name as keyof typeof MOCK_RESULTS] as EndpointResult<Name>;
+      }
+      throw createEndpointClientError('unknown', `Unknown mock endpoint: ${String(name)}.`);
     },
   };
 }
