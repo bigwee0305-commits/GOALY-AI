@@ -16,6 +16,8 @@ describe('user schemas', () => {
       timezone: 'Asia/Tashkent',
       reminder_enabled: true,
       reminder_time_local: '09:00',
+      weekly_summary_enabled: true,
+      weekly_summary_weekday: 7,
       created_at: '2026-12-24T10:00:00.000Z',
       updated_at: '2026-12-24T10:00:00.000Z',
     });
@@ -33,6 +35,8 @@ describe('user schemas', () => {
       timezone: 'Asia/Tashkent',
       reminder_enabled: true,
       reminder_time_local: '09:00',
+      weekly_summary_enabled: true,
+      weekly_summary_weekday: 7,
       created_at: '2026-12-24T10:00:00.000Z',
       updated_at: '2026-12-24T10:00:00.000Z',
     };
@@ -60,16 +64,21 @@ describe('user schemas', () => {
     expect(telegramAuthRequestSchema.safeParse({ init_data: '' }).success).toBe(false);
   });
 
-  it('validates user settings update and rejects empty payload', () => {
+  it('validates user settings update including weekly summary fields and rejects empty payload', () => {
     expect(
       updateUserSettingsSchema.safeParse({
         timezone: 'America/Chicago',
         language_code: 'en-US',
         reminder_time_local: '08:30',
+        weekly_summary_enabled: false,
+        weekly_summary_weekday: 7,
       }).success,
     ).toBe(true);
 
+    expect(updateUserSettingsSchema.safeParse({ weekly_summary_weekday: 0 }).success).toBe(false);
+    expect(updateUserSettingsSchema.safeParse({ weekly_summary_weekday: 8 }).success).toBe(false);
     expect(updateUserSettingsSchema.safeParse({}).success).toBe(false);
     expect(updateUserSettingsSchema.safeParse({ timezone: '+05:00' }).success).toBe(false);
+    expect(updateUserSettingsSchema.safeParse({ timezone: 'Etc/GMT+5' }).success).toBe(false);
   });
 });

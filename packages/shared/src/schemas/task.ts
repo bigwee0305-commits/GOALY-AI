@@ -16,18 +16,18 @@ export const taskStatusSchema = z.enum(TASK_STATUSES);
 export const createTaskSchema = z
   .object({
     goal_id: uuidSchema,
-    milestone_id: uuidSchema.nullable().optional(),
+    milestone_id: uuidSchema.nullable().default(null),
     title: z
       .string()
       .trim()
       .min(1, { error: 'Vazifa nomi bo‘sh bo‘lmasligi kerak' })
       .max(160, { error: 'Vazifa nomi 160 belgidan oshmasligi kerak' }),
     recurrence_type: taskRecurrenceTypeSchema,
-    scheduled_weekdays: scheduledWeekdaysSchema.nullable().optional(),
-    weekly_target_count: weeklyTargetCountSchema.nullable().optional(),
-    due_date: isoDateSchema.nullable().optional(),
-    target_amount: positiveDecimalSchema.nullable().optional(),
-    unit: z.string().trim().min(1).max(32).nullable().optional(),
+    scheduled_weekdays: scheduledWeekdaysSchema.nullable().default(null),
+    weekly_target_count: weeklyTargetCountSchema.nullable().default(null),
+    due_date: isoDateSchema.nullable().default(null),
+    target_amount: positiveDecimalSchema.nullable().default(null),
+    unit: z.string().trim().min(1).max(32).nullable().default(null),
     progress_mode: metricModeSchema,
     sort_order: z.number().int().min(0).max(32767).default(0),
   })

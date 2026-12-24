@@ -85,6 +85,9 @@ describe('primitive schemas', () => {
         'Tashkent',
         'UTC+5',
         'GMT+05:00',
+        'Etc/GMT+5',
+        'Etc/GMT-5',
+        'Etc/GMT0',
         '+05:00',
         '-03:00',
         'EST',
@@ -107,8 +110,10 @@ describe('primitive schemas', () => {
       expect(localTimeSchema.safeParse('12:60').success).toBe(false);
     });
 
-    it('validates UUID format strictly', () => {
+    it('validates UUID format strictly and rejects nil/max sentinel UUIDs', () => {
       expect(uuidSchema.safeParse('550e8400-e29b-41d4-a716-446655440000').success).toBe(true);
+      expect(uuidSchema.safeParse('00000000-0000-0000-0000-000000000000').success).toBe(false);
+      expect(uuidSchema.safeParse('ffffffff-ffff-ffff-ffff-ffffffffffff').success).toBe(false);
       expect(uuidSchema.safeParse('not-a-uuid').success).toBe(false);
       expect(uuidSchema.safeParse('').success).toBe(false);
     });

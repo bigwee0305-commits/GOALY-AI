@@ -5,6 +5,7 @@ import {
   decimalNumberSchema,
   isoDateSchema,
   isoDateTimeSchema,
+  nullableTrimmedTextSchema,
   positiveDecimalSchema,
   uuidSchema,
 } from './primitives.js';
@@ -12,16 +13,11 @@ import {
 export const checkInStatusSchema = z.enum(CHECK_IN_STATUSES);
 
 const checkInPayloadShape = {
-  task_id: uuidSchema.nullable().optional(),
+  task_id: uuidSchema.nullable().default(null),
   status: checkInStatusSchema,
   value_delta: positiveDecimalSchema.nullable().default(null),
   recorded_value: decimalNumberSchema.nullable().default(null),
-  note: z
-    .string()
-    .trim()
-    .max(300, { error: 'Izoh 300 belgidan oshmasligi kerak' })
-    .nullable()
-    .optional(),
+  note: nullableTrimmedTextSchema(300, 'Izoh 300 belgidan oshmasligi kerak').default(null),
   occurred_on: isoDateSchema,
   idempotency_key: uuidSchema,
 };
@@ -195,7 +191,7 @@ export const updateCheckInRequestSchema = z
     status: checkInStatusSchema.optional(),
     value_delta: positiveDecimalSchema.nullable().optional(),
     recorded_value: decimalNumberSchema.nullable().optional(),
-    note: z.string().trim().max(300).nullable().optional(),
+    note: nullableTrimmedTextSchema(300, 'Izoh 300 belgidan oshmasligi kerak').optional(),
     occurred_on: isoDateSchema.optional(),
   })
   .strict()

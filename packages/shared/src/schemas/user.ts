@@ -4,6 +4,7 @@ import {
   isoDateTimeSchema,
   localTimeSchema,
   uuidSchema,
+  weekdaySchema,
 } from './primitives.js';
 
 const LANGUAGE_CODE_REGEX = /^[a-z]{2}(-[A-Za-z0-9]{2,4})?$/;
@@ -32,6 +33,8 @@ export const userPublicSchema = z.object({
   timezone: ianaTimeZoneSchema,
   reminder_enabled: z.boolean(),
   reminder_time_local: localTimeSchema,
+  weekly_summary_enabled: z.boolean(),
+  weekly_summary_weekday: weekdaySchema,
   created_at: isoDateTimeSchema,
   updated_at: isoDateTimeSchema,
 });
@@ -52,6 +55,8 @@ export const updateUserSettingsSchema = z
     timezone: ianaTimeZoneSchema.optional(),
     reminder_enabled: z.boolean().optional(),
     reminder_time_local: localTimeSchema.optional(),
+    weekly_summary_enabled: z.boolean().optional(),
+    weekly_summary_weekday: weekdaySchema.optional(),
   })
   .strict()
   .refine((data) => Object.values(data).some((value) => value !== undefined), {

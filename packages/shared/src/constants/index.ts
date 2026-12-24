@@ -4,6 +4,7 @@ export const API_VERSION = 'v1' as const;
 export const DEFAULT_TIMEZONE = 'Asia/Tashkent' as const;
 export const DEFAULT_LANGUAGE_CODE = 'uz' as const;
 export const DEFAULT_REMINDER_TIME_LOCAL = '09:00' as const;
+export const DEFAULT_WEEKLY_SUMMARY_WEEKDAY = 7 as const;
 
 export const MAX_NUMERIC_VALUE = 999_999_999_999.99;
 
@@ -33,7 +34,12 @@ export const CHECK_IN_STATUSES = ['done', 'partial', 'skipped'] as const;
 export const PACE_STATUSES = ['ahead', 'on_track', 'behind'] as const;
 export const STATS_RANGES = ['7d', '30d', '90d'] as const;
 
-export const REMINDER_TYPES = ['daily_digest', 'deadline_warning', 'streak_risk'] as const;
+export const REMINDER_TYPES = [
+  'daily_digest',
+  'weekly_summary',
+  'deadline_warning',
+  'streak_risk',
+] as const;
 export const REMINDER_STATUSES = ['pending', 'processing', 'sent', 'failed', 'skipped'] as const;
 
 export const WEIGHT_UNITS = ['kg', 'lb'] as const;

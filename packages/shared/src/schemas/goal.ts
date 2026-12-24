@@ -16,6 +16,7 @@ import {
   isoDateSchema,
   isoDateTimeSchema,
   nonNegativeDecimalSchema,
+  nullableTrimmedTextSchema,
   positiveDecimalSchema,
   scheduledWeekdaysSchema,
   uuidSchema,
@@ -81,12 +82,10 @@ const createGoalBaseSchema = z
       .trim()
       .min(1, { error: 'Maqsad nomi bo‘sh bo‘lmasligi kerak' })
       .max(120, { error: 'Maqsad nomi 120 belgidan oshmasligi kerak' }),
-    description: z
-      .string()
-      .trim()
-      .max(1000, { error: 'Tavsif 1000 belgidan oshmasligi kerak' })
-      .nullable()
-      .optional(),
+    description: nullableTrimmedTextSchema(
+      1000,
+      'Tavsif 1000 belgidan oshmasligi kerak',
+    ).default(null),
     goal_type: goalTypeSchema,
     metric_mode: metricModeSchema,
     metric_direction: metricDirectionSchema,
@@ -331,12 +330,17 @@ export const createGoalSchema = createGoalBaseSchema.superRefine((data, ctx) => 
       break;
     }
   }
-});
+}).transform((data) =>
+  data.goal_type === 'weight' ? { ...data, unit: data.unit.toLowerCase() } : data,
+);
 
 export const updateGoalSchema = z
   .object({
     title: z.string().trim().min(1).max(120).optional(),
-    description: z.string().trim().max(1000).nullable().optional(),
+    description: nullableTrimmedTextSchema(
+      1000,
+      'Tavsif 1000 belgidan oshmasligi kerak',
+    ).optional(),
     priority: goalPrioritySchema.optional(),
     status: z.enum(['active', 'paused', 'completed']).optional(),
     target_value: decimalNumberSchema.optional(),
@@ -349,12 +353,23 @@ export const updateGoalSchema = z
     error: 'Yangilash uchun kamida bitta maydon yuborilishi kerak',
   });
 
+const listGoalsLimitSchema = z
+  .union([
+    z.number().int().min(1).max(50),
+    z
+      .string()
+      .regex(/^\d+$/, { error: 'limit 1 dan 50 gacha butun son bo‘lishi kerak' })
+      .transform((value) => Number(value))
+      .pipe(z.number().int().min(1).max(50)),
+  ])
+  .default(20);
+
 export const listGoalsQuerySchema = z
   .object({
     status: goalStatusSchema.optional(),
     goal_type: goalTypeSchema.optional(),
     priority: goalPrioritySchema.optional(),
-    limit: z.coerce.number().int().min(1).max(50).default(20),
+    limit: listGoalsLimitSchema,
     cursor: z.string().min(1).max(256).optional(),
   })
   .strict();

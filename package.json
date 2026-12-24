@@ -18,7 +18,8 @@
     "build:web": "npm run build --workspace=@goaly/web",
     "build:api": "npm run build --workspace=@goaly/api",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present && npm run test:tgcloud",
+    "test:tgcloud": "vitest run --config tests/tgcloud/vitest.config.ts",
     "db:generate": "npm run db:generate --workspace=@goaly/api"
   },
   "devDependencies": {

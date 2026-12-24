@@ -1,10 +1,12 @@
 import { z } from 'zod';
 import { MAX_NUMERIC_VALUE } from '../constants/index.js';
 
+const STRICT_UUID_REGEX =
+  /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$/;
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const LOCAL_TIME_REGEX = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 const DECIMAL_TWO_PLACES_REGEX = /^-?\d+(\.\d{1,2})?$/;
-const FIXED_OFFSET_TZ_REGEX = /^([+-]\d{2}(:?\d{2})?|(UTC|GMT)[+-].*)$/i;
+const FIXED_OFFSET_TZ_REGEX = /^([+-]\d{2}(:?\d{2})?|(Etc\/)?(UTC|GMT)[+-].*|Etc\/GMT0?)$/i;
 
 export function hasAtMostTwoDecimals(value: number): boolean {
   if (!Number.isFinite(value)) {
@@ -62,7 +64,18 @@ export function isValidIanaTimeZone(value: string): boolean {
   }
 }
 
-export const uuidSchema = z.uuid({ error: 'Haqiqiy UUID formati talab qilinadi' });
+export const uuidSchema = z
+  .string({ error: 'Haqiqiy UUID formati talab qilinadi' })
+  .regex(STRICT_UUID_REGEX, { error: 'Haqiqiy UUID formati talab qilinadi' });
+
+export function nullableTrimmedTextSchema(max: number, maxError?: string) {
+  return z
+    .string()
+    .trim()
+    .max(max, maxError ? { error: maxError } : undefined)
+    .transform((value) => (value.length === 0 ? null : value))
+    .nullable();
+}
 
 export const isoDateSchema = z
   .string()
@@ -91,7 +104,8 @@ export const decimalNumberSchema = z
   .max(MAX_NUMERIC_VALUE, { error: `Qiymat ${MAX_NUMERIC_VALUE} dan katta bo‘lmasligi kerak` })
   .refine(hasAtMostTwoDecimals, {
     error: 'Qiymat maksimal 2 ta kasr xonasiga ega bo‘lishi kerak',
-  });
+  })
+  .transform((value) => (Object.is(value, -0) ? 0 : value));
 
 export const nonNegativeDecimalSchema = decimalNumberSchema.refine((value) => value >= 0, {
   error: 'Qiymat manfiy bo‘lmasligi kerak',
