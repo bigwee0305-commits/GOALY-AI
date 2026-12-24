@@ -145,6 +145,20 @@ describe('explicit mock adapter', () => {
     });
   });
 
+  it('returns deterministic statistics series matching supported periods', async () => {
+    const adapter = createMockAdapter();
+    for (const [range, expectedDays] of [['7d', 7], ['30d', 30], ['90d', 90]] as const) {
+      const first = await adapter.call('getStats', { range });
+      const second = await adapter.call('getStats', { range });
+      expect(first.daily_series).toHaveLength(expectedDays);
+      expect(first).toEqual(second);
+      expect(first.daily_series.at(-1)?.date).toBe('2026-12-24');
+    }
+    const sevenDays = (await adapter.call('getStats', { range: '7d' })).daily_series;
+    const thirtyDays = (await adapter.call('getStats', { range: '30d' })).daily_series;
+    expect(thirtyDays.slice(-7)).toEqual(sevenDays);
+  });
+
   it('returns a predictable configured error', async () => {
     await expect(
       createMockAdapter({ failEndpoint: 'getStats' }).call('getStats', { range: '30d' }),

@@ -253,6 +253,41 @@ export function createMockAdapter(options: MockAdapterOptions = {}): EndpointTra
           idempotent_replay: false,
         } as unknown as EndpointResult<Name>;
       }
+      if (name === 'getStats') {
+        const query = input as EndpointInput<'getStats'>;
+        const days = query.range === '7d' ? 7 : query.range === '90d' ? 90 : 30;
+        const finalDate = new Date(`${SYNTHETIC_TODAY.date}T00:00:00.000Z`);
+        const dailySeries = Array.from({ length: days }, (_, index) => {
+          const date = new Date(finalDate);
+          date.setUTCDate(finalDate.getUTCDate() - (days - index - 1));
+          const dateLabel = date.toISOString().slice(0, 10);
+          const dayIndex = Math.floor(date.getTime() / 86_400_000);
+          const checkIns = todayCheckIns.filter((item) => item.occurred_on === dateLabel);
+          const seeded = dateLabel === SYNTHETIC_TODAY.date ? [] : [{ completed_tasks: dayIndex % 6 === 0 ? 1 : 0, partial_tasks: dayIndex % 9 === 0 ? 1 : 0, skipped_tasks: dayIndex % 11 === 0 ? 1 : 0 }];
+          return {
+            date: dateLabel,
+            completed_tasks: checkIns.length ? checkIns.filter((item) => item.status === 'done').length : seeded[0]?.completed_tasks ?? 0,
+            partial_tasks: checkIns.length ? checkIns.filter((item) => item.status === 'partial').length : seeded[0]?.partial_tasks ?? 0,
+            skipped_tasks: checkIns.length ? checkIns.filter((item) => item.status === 'skipped').length : seeded[0]?.skipped_tasks ?? 0,
+          };
+        });
+        const todaysCheckIns = todayCheckIns.filter((item) => item.occurred_on === SYNTHETIC_TODAY.date);
+        const taskHasAction = todaysCheckIns.some((item) => item.task_id === SYNTHETIC_TODAY.items[0]!.id && (item.status === 'done' || item.status === 'partial'));
+        const taskDelta = todaysCheckIns.filter((item) => item.task_id === SYNTHETIC_TODAY.items[0]!.id).reduce((sum, item) => sum + (item.value_delta ?? 0), 0);
+        const todayCompleted = taskHasAction && taskDelta >= (SYNTHETIC_TODAY.items[0]!.target_amount ?? 0) ? 1 : 0;
+        return {
+          ...SYNTHETIC_STATS,
+          active_goals_count: goals.filter((item) => item.status === 'active').length,
+          completed_goals_count: goals.filter((item) => item.status === 'completed').length,
+          today: { completed: todayCompleted, total: 1, completion_rate: todayCompleted ? 100 : 0 },
+          goals_pace_breakdown: {
+            ahead: goals.filter((item) => item.status === 'active' && item.pace_status === 'ahead').length,
+            on_track: goals.filter((item) => item.status === 'active' && item.pace_status === 'on_track').length,
+            behind: goals.filter((item) => item.status === 'active' && item.pace_status === 'behind').length,
+          },
+          daily_series: dailySeries,
+        } as unknown as EndpointResult<Name>;
+      }
       if (name === 'updateGoal') {
         const { goal_id, ...patch } = input as EndpointInput<'updateGoal'>;
         let updated: GoalSummary | undefined;
@@ -271,7 +306,7 @@ export function createMockAdapter(options: MockAdapterOptions = {}): EndpointTra
         goals = goals.filter((goal) => goal.id !== goal_id);
         return { id: goal_id, status: 'archived', deleted_at: now } as EndpointResult<Name>;
       }
-      if (name === 'getProfile' || name === 'getStats') {
+      if (name === 'getProfile') {
         return MOCK_RESULTS[name as keyof typeof MOCK_RESULTS] as EndpointResult<Name>;
       }
       throw createEndpointClientError('unknown', `Unknown mock endpoint: ${String(name)}.`);
