@@ -60,7 +60,8 @@ export interface UpdateUserSettingsResponse {
 }
 
 // Goal contracts
-export type ListGoalsQuery = z.infer<typeof listGoalsQuerySchema>;
+// Query request types use the schema input shape so defaulted fields remain optional.
+export type ListGoalsQuery = z.input<typeof listGoalsQuerySchema>;
 export type CreateGoalRequest = z.infer<typeof createGoalSchema>;
 export type CreateGoalInput = z.input<typeof createGoalSchema>;
 export type UpdateGoalRequest = z.infer<typeof updateGoalSchema>;
@@ -120,7 +121,7 @@ export interface DeleteGoalResponse {
 export type CreateTaskRequest = z.infer<typeof createTaskSchema>;
 export type CreateTaskInput = z.input<typeof createTaskSchema>;
 export type UpdateTaskRequest = z.infer<typeof updateTaskSchema>;
-export type TodayTasksQuery = z.infer<typeof todayTasksQuerySchema>;
+export type TodayTasksQuery = z.input<typeof todayTasksQuerySchema>;
 
 export interface TodayTaskItem {
   id: string;
@@ -176,7 +177,7 @@ export interface VoidCheckInResponse {
 }
 
 // Stats contracts
-export type StatsOverviewQuery = z.infer<typeof statsOverviewQuerySchema>;
+export type StatsOverviewQuery = z.input<typeof statsOverviewQuerySchema>;
 
 export interface DailyStatsPoint {
   date: string;
@@ -197,6 +198,8 @@ export interface StatsOverviewResponse {
   streak: {
     current_days: number;
     longest_days: number;
+    done_days: number;
+    partial_days: number;
   };
   goals_pace_breakdown: {
     ahead: number;

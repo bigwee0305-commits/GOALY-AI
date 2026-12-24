@@ -1,0 +1,120 @@
+import { describe, expect, it } from 'vitest';
+import { createApiClient, resolveApiMode } from './client.js';
+import { createMockAdapter } from './mock-adapter.js';
+import { createTelegramAdapter, type TelegramEndpointErrorShape } from './telegram-adapter.js';
+
+describe('Telegram endpoint adapter', () => {
+  it('resolves callback success values', async () => {
+    const adapter = createTelegramAdapter(() => ({
+      call: (_name, _input, callback) => callback(null, { user: { first_name: 'Synthetic' } }),
+    }));
+
+    await expect(adapter.call('getProfile', {})).resolves.toEqual({
+      user: { first_name: 'Synthetic' },
+    });
+  });
+
+  it('normalizes callback errors and application codes', async () => {
+    const callbackError: TelegramEndpointErrorShape = {
+      message: 'Invalid input',
+      type: 'ENDPOINT_ERROR',
+      parameters: {
+        code: 'VALIDATION_ERROR',
+        details: [{ field: 'range', message: 'Unsupported range' }],
+      },
+    };
+    const adapter = createTelegramAdapter(() => ({
+      call: (_name, _input, callback) => callback(callbackError),
+    }));
+
+    await expect(adapter.call('getStats', { range: '30d' })).rejects.toMatchObject({
+      kind: 'endpoint',
+      type: 'ENDPOINT_ERROR',
+      code: 'VALIDATION_ERROR',
+      message: 'Invalid input',
+      details: [{ field: 'range', message: 'Unsupported range' }],
+    });
+  });
+
+  it('returns a clear platform error when the SDK global is unavailable', async () => {
+    const adapter = createTelegramAdapter(() => undefined);
+
+    await expect(adapter.call('getProfile', {})).rejects.toMatchObject({
+      kind: 'platform',
+      type: 'TELEGRAM_SDK_UNAVAILABLE',
+    });
+  });
+
+  it('does not surface arbitrary synchronous exception messages', async () => {
+    const adapter = createTelegramAdapter(() => ({
+      call: () => {
+        throw new Error('private runtime detail');
+      },
+    }));
+
+    await expect(adapter.call('getProfile', {})).rejects.toMatchObject({
+      kind: 'unknown',
+      message: 'The request could not be completed.',
+    });
+  });
+});
+
+describe('explicit mock adapter', () => {
+  it('returns the synthetic profile', async () => {
+    await expect(createMockAdapter().call('getProfile', {})).resolves.toMatchObject({
+      user: { first_name: 'Demo User', username: 'goaly_demo' },
+    });
+  });
+
+  it('returns synthetic goals', async () => {
+    const result = await createMockAdapter().call('listGoals', { limit: 20 });
+    expect(result.items[0]).toMatchObject({ title: 'Read 12 books', active_task_count: 1 });
+  });
+
+  it('returns synthetic today tasks', async () => {
+    const result = await createMockAdapter().call('getTodayTasks', {});
+    expect(result.items[0]).toMatchObject({ title: 'Read 20 pages', goal_title: 'Read 12 books' });
+  });
+
+  it('returns synthetic stats', async () => {
+    const result = await createMockAdapter().call('getStats', { range: '30d' });
+    expect(result).toMatchObject({
+      active_goals_count: 1,
+      today: { total: 1, completion_rate: 0 },
+      streak: { current_days: 3, longest_days: 5 },
+    });
+  });
+
+  it('returns a predictable configured error', async () => {
+    await expect(
+      createMockAdapter({ failEndpoint: 'getStats' }).call('getStats', { range: '30d' }),
+    ).rejects.toMatchObject({ kind: 'endpoint', code: 'MOCK_ERROR' });
+  });
+
+  it('rejects unknown endpoint names', async () => {
+    await expect(
+      createMockAdapter().call('__unknown' as 'getProfile', {}),
+    ).rejects.toMatchObject({ kind: 'unknown', message: 'Unknown mock endpoint: __unknown.' });
+  });
+});
+
+describe('adapter selection', () => {
+  it('selects mock locally and Telegram in production by default', () => {
+    expect(resolveApiMode({ isProduction: false })).toBe('mock');
+    expect(resolveApiMode({ isProduction: true })).toBe('telegram');
+    expect(resolveApiMode({ mode: 'mock', isProduction: false })).toBe('mock');
+    expect(resolveApiMode({ mode: 'telegram', isProduction: false })).toBe('telegram');
+  });
+
+  it('rejects mock mode in production and does not fall back from Telegram', async () => {
+    expect(() => resolveApiMode({ mode: 'mock', isProduction: true })).toThrow(
+      'Production builds must use VITE_GOALY_API_MODE=telegram.',
+    );
+
+    const client = createApiClient({ mode: 'telegram', getTelegramServerless: () => undefined });
+    await expect(client.call('getProfile', {})).rejects.toMatchObject({
+      kind: 'platform',
+      type: 'TELEGRAM_SDK_UNAVAILABLE',
+    });
+  });
+});
