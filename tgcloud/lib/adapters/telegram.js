@@ -89,6 +89,9 @@ export function createTgCloudBotApiAdapter(sdkApi = sdkApiDefault) {
     async sendMessage(params) {
       return sdkApi.sendMessage(params);
     },
+    async answerCallbackQuery(params) {
+      return sdkApi.answerCallbackQuery(params);
+    },
     classifyError: classifyTelegramError,
   };
 }
