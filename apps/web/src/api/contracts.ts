@@ -14,10 +14,13 @@ import type {
   TodayTasksQuery,
   TodayTasksResponse,
   UserPublic,
+  UpdateUserSettingsRequest,
+  UpdateUserSettingsResponse,
 } from '@goaly/shared';
 
 export const ENDPOINT_NAMES = {
   getProfile: 'getProfile',
+  updateSettings: 'updateSettings',
   listGoals: 'listGoals',
   createGoal: 'createGoal',
   getGoal: 'getGoal',
@@ -34,6 +37,7 @@ export interface GetProfileResponse {
 
 export interface EndpointInputMap {
   getProfile: Record<string, never>;
+  updateSettings: UpdateUserSettingsRequest;
   listGoals: ListGoalsQuery;
   createGoal: CreateGoalInput;
   getGoal: { goal_id: string };
@@ -46,6 +50,7 @@ export interface EndpointInputMap {
 
 export interface EndpointResultMap {
   getProfile: GetProfileResponse;
+  updateSettings: UpdateUserSettingsResponse;
   listGoals: ListGoalsResponse;
   createGoal: CreateGoalResponse;
   getGoal: GoalDetailResponse;

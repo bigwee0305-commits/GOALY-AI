@@ -147,6 +147,13 @@ describe('session bootstrap', () => {
     });
   });
 
+  it('refreshes the ready session profile after settings are saved', async () => {
+    const bootstrap = createSessionBootstrap({ mode: 'mock', loadProfile: async () => profile('Before') });
+    await bootstrap.start();
+    bootstrap.updateProfile(profile('After').user);
+    expect(bootstrap.getSnapshot()).toMatchObject({ status: 'ready', profile: { first_name: 'After' } });
+  });
+
   it('reads missing optional theme and viewport properties safely', async () => {
     const webApp: TelegramWebAppSurface = { Serverless: { call: () => undefined } };
     const bootstrap = createSessionBootstrap({

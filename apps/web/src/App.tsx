@@ -82,7 +82,7 @@ export function App() {
     goals: <GoalsScreen mode={session.mode} />,
     tasks: <TasksScreen mode={session.mode} />,
     stats: <StatisticsScreen mode={session.mode} />,
-    profile: <ProfileScreen mode={session.mode} profile={session.profile} />,
+    profile: <ProfileScreen mode={session.mode} onProfileUpdated={session.updateProfile} profile={session.profile} />,
   }[screen];
 
   return (

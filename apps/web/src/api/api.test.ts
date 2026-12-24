@@ -66,6 +66,25 @@ describe('explicit mock adapter', () => {
     });
   });
 
+  it('updates supported demo settings in adapter-local memory', async () => {
+    const adapter = createMockAdapter();
+    const updated = await adapter.call('updateSettings', {
+      language_code: 'uz', timezone: 'Asia/Samarkand', reminder_enabled: false,
+      reminder_time_local: '08:15', weekly_summary_enabled: false, weekly_summary_weekday: 2,
+    });
+    expect(updated.user).toMatchObject({
+      language_code: 'uz', timezone: 'Asia/Samarkand', reminder_enabled: false,
+      reminder_time_local: '08:15', weekly_summary_enabled: false, weekly_summary_weekday: 2,
+    });
+    await expect(adapter.call('getProfile', {})).resolves.toMatchObject({ user: updated.user });
+  });
+
+  it('returns normalized configured settings update errors', async () => {
+    await expect(createMockAdapter({ failEndpoint: 'updateSettings' }).call('updateSettings', {
+      reminder_enabled: false,
+    })).rejects.toMatchObject({ kind: 'endpoint', code: 'MOCK_ERROR' });
+  });
+
   it('returns synthetic goals', async () => {
     const result = await createMockAdapter().call('listGoals', { limit: 20 });
     expect(result.items[0]).toMatchObject({ title: 'Read 12 books', active_task_count: 1 });

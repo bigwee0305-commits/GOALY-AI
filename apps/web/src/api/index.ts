@@ -18,6 +18,8 @@ function call<Name extends EndpointName>(name: Name, input: EndpointInput<Name>)
 
 export const api = {
   getProfile: (): Promise<GetProfileResponse> => call(ENDPOINT_NAMES.getProfile, {}),
+  updateSettings: (input: EndpointInput<'updateSettings'>) =>
+    call(ENDPOINT_NAMES.updateSettings, input),
   listGoals: (input: EndpointInput<'listGoals'> = { limit: 20 }) =>
     call(ENDPOINT_NAMES.listGoals, input),
   createGoal: (input: EndpointInput<'createGoal'>) => call(ENDPOINT_NAMES.createGoal, input),

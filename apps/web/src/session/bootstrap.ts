@@ -30,6 +30,7 @@ export interface SessionBootstrap {
   subscribe: (listener: () => void) => () => void;
   start: () => Promise<void>;
   retry: () => Promise<void>;
+  updateProfile: (profile: GetProfileResponse['user']) => void;
 }
 
 export interface CreateSessionBootstrapOptions {
@@ -111,6 +112,9 @@ export function createSessionBootstrap({
     },
     retry() {
       return run();
+    },
+    updateProfile(profile) {
+      if (state.status === 'ready') publish({ ...state, profile, error: undefined });
     },
   };
 }

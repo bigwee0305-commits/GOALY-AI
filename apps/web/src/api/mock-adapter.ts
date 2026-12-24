@@ -54,7 +54,6 @@ const SYNTHETIC_GOAL: GoalSummary = {
   active_task_count: 1,
 };
 
-const SYNTHETIC_PROFILE = { user: SYNTHETIC_USER };
 const SYNTHETIC_TODAY = {
   date: '2026-12-24',
   timezone: SYNTHETIC_USER.timezone,
@@ -90,12 +89,6 @@ const SYNTHETIC_STATS = {
   ],
 };
 
-const MOCK_RESULTS = {
-  getProfile: SYNTHETIC_PROFILE,
-  getTodayTasks: SYNTHETIC_TODAY,
-  getStats: SYNTHETIC_STATS,
-};
-
 const SYNTHETIC_MILESTONE = {
   id: '00000000-0000-4000-8000-000000000111',
   user_id: SYNTHETIC_USER.id,
@@ -111,6 +104,7 @@ const SYNTHETIC_MILESTONE = {
 };
 
 export function createMockAdapter(options: MockAdapterOptions = {}): EndpointTransport {
+  let currentUser: UserPublic = { ...SYNTHETIC_USER };
   let goals: GoalSummary[] = [SYNTHETIC_GOAL];
   let todayCheckIns: CheckIn[] = [];
   let nextId = 102;
@@ -307,7 +301,15 @@ export function createMockAdapter(options: MockAdapterOptions = {}): EndpointTra
         return { id: goal_id, status: 'archived', deleted_at: now } as EndpointResult<Name>;
       }
       if (name === 'getProfile') {
-        return MOCK_RESULTS[name as keyof typeof MOCK_RESULTS] as EndpointResult<Name>;
+        return { user: currentUser } as EndpointResult<Name>;
+      }
+      if (name === 'updateSettings') {
+        currentUser = {
+          ...currentUser,
+          ...(input as EndpointInput<'updateSettings'>),
+          updated_at: '2026-12-24T00:00:00.000Z',
+        };
+        return { user: currentUser } as EndpointResult<Name>;
       }
       throw createEndpointClientError('unknown', `Unknown mock endpoint: ${String(name)}.`);
     },

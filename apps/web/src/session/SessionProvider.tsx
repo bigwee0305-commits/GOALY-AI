@@ -3,6 +3,7 @@ import { createDefaultSessionBootstrap, type SessionBootstrap, type SessionState
 
 interface SessionContextValue extends SessionState {
   retry: () => Promise<void>;
+  updateProfile: SessionBootstrap['updateProfile'];
 }
 
 const SessionContext = createContext<SessionContextValue | null>(null);
@@ -16,7 +17,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, [bootstrap]);
 
   const value = useMemo<SessionContextValue>(
-    () => ({ ...state, retry: bootstrap.retry }),
+    () => ({ ...state, retry: bootstrap.retry, updateProfile: bootstrap.updateProfile }),
     [bootstrap, state],
   );
 
