@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createGoalSchema } from '@goaly/shared';
-import { createSubmissionGuard, isGoalListEmpty } from './goals-model.js';
+import { createRequestSequence, createSubmissionGuard, isGoalListEmpty } from './goals-model.js';
 
 const validGoal = {
   title: 'Kitob o‘qish', goal_type: 'reading', metric_mode: 'cumulative', metric_direction: 'increase',
@@ -8,6 +8,14 @@ const validGoal = {
 };
 
 describe('Goals UI model', () => {
+  it('marks older overlapping requests as stale', () => {
+    const sequence = createRequestSequence();
+    const first = sequence.next();
+    const second = sequence.next();
+    expect(sequence.isCurrent(first)).toBe(false);
+    expect(sequence.isCurrent(second)).toBe(true);
+  });
+
   it('shows empty state only after a successful empty load', () => {
     expect(isGoalListEmpty(true, '', [])).toBe(false);
     expect(isGoalListEmpty(false, 'API xatosi', [])).toBe(false);

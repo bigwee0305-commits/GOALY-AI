@@ -10,15 +10,13 @@ import {
   type TodayTasksResponse,
 } from '@goaly/shared';
 import { api } from '../api/index.js';
-import type { EndpointClientError } from '../api/errors.js';
+import { getUserFacingErrorMessage } from '../api/errors.js';
 import { DemoLabel, PageHeading, SurfaceCard } from '../components/ui.js';
-import { createSubmissionGuard } from './goals-model.js';
+import { createRequestSequence, createSubmissionGuard } from './goals-model.js';
 import { getTasksViewState, getTodayTaskState } from './tasks-model.js';
 
 function getErrorMessage(error: unknown) {
-  const candidate = error as Partial<EndpointClientError>;
-  if (candidate?.details?.length) return candidate.details.map((detail) => detail.message).join(' ');
-  return candidate?.message || 'So‘rov bajarilmadi. Qayta urinib ko‘ring.';
+  return getUserFacingErrorMessage(error, 'So‘rov bajarilmadi. Qayta urinib ko‘ring.');
 }
 
 function today() { return new Date().toISOString().slice(0, 10); }
@@ -137,26 +135,32 @@ export function TasksScreen({ mode }: { mode: 'mock' | 'telegram' }) {
   const [busy, setBusy] = useState(false);
   const runMutation = useRef(createSubmissionGuard()).current;
   const mounted = useRef(true);
+  const initialLoadStarted = useRef(false);
+  const refreshSequence = useRef(createRequestSequence()).current;
 
   async function refresh() {
+    const request = refreshSequence.next();
     setLoading(true);
     setLoadError('');
     try {
       const [taskResult, goalResult] = await Promise.all([api.getTodayTasks(), api.listGoals({ limit: 50 })]);
-      if (mounted.current) {
+      if (mounted.current && refreshSequence.isCurrent(request)) {
         setTodayTasks(taskResult);
         setGoals(goalResult.items);
       }
     } catch (error) {
-      if (mounted.current) setLoadError(getErrorMessage(error));
+      if (mounted.current && refreshSequence.isCurrent(request)) setLoadError(getErrorMessage(error));
     } finally {
-      if (mounted.current) setLoading(false);
+      if (mounted.current && refreshSequence.isCurrent(request)) setLoading(false);
     }
   }
 
   useEffect(() => {
     mounted.current = true;
-    void refresh();
+    if (!initialLoadStarted.current) {
+      initialLoadStarted.current = true;
+      void refresh();
+    }
     return () => { mounted.current = false; };
   }, []);
 

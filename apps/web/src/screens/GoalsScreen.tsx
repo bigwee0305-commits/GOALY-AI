@@ -10,10 +10,10 @@ import {
   type UpdateGoalRequest,
 } from '@goaly/shared';
 import { api } from '../api/index.js';
-import type { EndpointClientError } from '../api/errors.js';
+import { getUserFacingErrorMessage } from '../api/errors.js';
 import type { ApiMode } from '../api/client.js';
 import { DemoLabel, PageHeading, ProgressBar, SurfaceCard } from '../components/ui.js';
-import { createSubmissionGuard, isGoalListEmpty } from './goals-model.js';
+import { createRequestSequence, createSubmissionGuard, isGoalListEmpty } from './goals-model.js';
 
 const PRIORITY_LABELS: Record<GoalPriority, string> = { low: 'Past', medium: 'O‘rta', high: 'Yuqori' };
 const TYPE_LABELS: Record<GoalSummary['goal_type'], string> = {
@@ -22,9 +22,7 @@ const TYPE_LABELS: Record<GoalSummary['goal_type'], string> = {
 };
 
 function errorMessage(error: unknown) {
-  const candidate = error as Partial<EndpointClientError>;
-  if (candidate?.details?.length) return candidate.details.map((item) => item.message).join(' ');
-  return candidate?.message || 'So‘rov bajarilmadi. Qayta urinib ko‘ring.';
+  return getUserFacingErrorMessage(error, 'So‘rov bajarilmadi. Qayta urinib ko‘ring.');
 }
 
 function today() { return new Date().toISOString().slice(0, 10); }
@@ -154,25 +152,66 @@ export function GoalsScreen({ mode }: { mode: ApiMode }) {
   const [busy, setBusy] = useState(false);
   const runMutation = useRef(createSubmissionGuard()).current;
   const mounted = useRef(true);
+  const initialLoadStarted = useRef(false);
+  const goalsRequestSequence = useRef(createRequestSequence()).current;
+  const detailRequestSequence = useRef(createRequestSequence()).current;
+  const confirmationDialog = useRef<HTMLElement | null>(null);
 
   async function loadGoals() {
+    const request = goalsRequestSequence.next();
     setLoading(true);
     setLoadError('');
     try {
       const result = await api.listGoals({ limit: 50 });
-      if (mounted.current) setGoals(result.items);
+      if (mounted.current && goalsRequestSequence.isCurrent(request)) setGoals(result.items);
     } catch (error) {
-      if (mounted.current) setLoadError(errorMessage(error));
+      if (mounted.current && goalsRequestSequence.isCurrent(request)) setLoadError(errorMessage(error));
     } finally {
-      if (mounted.current) setLoading(false);
+      if (mounted.current && goalsRequestSequence.isCurrent(request)) setLoading(false);
     }
   }
 
   useEffect(() => {
     mounted.current = true;
-    void loadGoals();
+    if (!initialLoadStarted.current) {
+      initialLoadStarted.current = true;
+      void loadGoals();
+    }
     return () => { mounted.current = false; };
   }, []);
+
+  useEffect(() => {
+    if (!confirmation || !confirmationDialog.current) return;
+    const dialog = confirmationDialog.current;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const focusable = () => Array.from(dialog.querySelectorAll<HTMLElement>(
+      'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+    ));
+    focusable()[0]?.focus();
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setConfirmation(null);
+      } else if (event.key === 'Tab') {
+        const controls = focusable();
+        const first = controls[0];
+        const last = controls.at(-1);
+        if (!first || !last) return;
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    }
+    dialog.addEventListener('keydown', handleKeyDown);
+    return () => {
+      dialog.removeEventListener('keydown', handleKeyDown);
+      previousFocus?.focus();
+    };
+  }, [confirmation]);
 
   async function mutate(action: () => Promise<unknown>, message: string) {
     await runMutation(async () => {
@@ -183,6 +222,7 @@ export function GoalsScreen({ mode }: { mode: ApiMode }) {
         await action();
         setFormMode(null);
         setConfirmation(null);
+        detailRequestSequence.next();
         setDetail(null);
         setSuccess(message);
         await loadGoals();
@@ -195,11 +235,23 @@ export function GoalsScreen({ mode }: { mode: ApiMode }) {
   }
 
   async function openDetail(goalId: string) {
+    const request = detailRequestSequence.next();
     setDetailLoading(true);
     setLoadError('');
-    try { setDetail(await api.getGoal(goalId)); }
-    catch (error) { setLoadError(errorMessage(error)); }
-    finally { setDetailLoading(false); }
+    try {
+      const result = await api.getGoal(goalId);
+      if (mounted.current && detailRequestSequence.isCurrent(request)) setDetail(result);
+    } catch (error) {
+      if (mounted.current && detailRequestSequence.isCurrent(request)) setLoadError(errorMessage(error));
+    } finally {
+      if (mounted.current && detailRequestSequence.isCurrent(request)) setDetailLoading(false);
+    }
+  }
+
+  function closeDetail() {
+    detailRequestSequence.next();
+    setDetail(null);
+    setDetailLoading(false);
   }
 
   const empty = isGoalListEmpty(loading, loadError, goals);
@@ -257,10 +309,10 @@ export function GoalsScreen({ mode }: { mode: ApiMode }) {
       )}
 
       {(detailLoading || detail) && <SurfaceCard className="mt-5" aria-label="Maqsad tafsilotlari">
-        {detailLoading ? <p role="status">Tafsilotlar yuklanmoqda…</p> : detail && <><div className="flex items-start justify-between gap-3"><div><p className="text-xs text-emerald-300">Maqsad tafsilotlari</p><h2 className="mt-1 text-lg font-semibold text-white">{detail.goal.title}</h2></div><button aria-label="Tafsilotlarni yopish" className="rounded-lg px-3 py-2 text-slate-300 hover:bg-slate-800" onClick={() => setDetail(null)} type="button">Yopish</button></div><h3 className="mt-5 text-sm font-semibold text-slate-200">Bosqichlar</h3>{detail.milestones.length ? <ol className="mt-2 space-y-2">{detail.milestones.map((milestone) => <li className="flex justify-between gap-3 rounded-xl bg-slate-950/70 px-3 py-3 text-sm" key={milestone.id}><span>{milestone.title}</span><span className="text-slate-400">{milestone.status === 'completed' ? 'Bajarildi' : 'Rejada'}</span></li>)}</ol> : <p className="mt-2 text-sm text-slate-400">Bu maqsad uchun bosqichlar yo‘q.</p>}</>}
+        {detailLoading ? <p role="status">Tafsilotlar yuklanmoqda…</p> : detail && <><div className="flex items-start justify-between gap-3"><div><p className="text-xs text-emerald-300">Maqsad tafsilotlari</p><h2 className="mt-1 text-lg font-semibold text-white">{detail.goal.title}</h2></div><button aria-label="Tafsilotlarni yopish" className="rounded-lg px-3 py-2 text-slate-300 hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-emerald-400" onClick={closeDetail} type="button">Yopish</button></div><h3 className="mt-5 text-sm font-semibold text-slate-200">Bosqichlar</h3>{detail.milestones.length ? <ol className="mt-2 space-y-2">{detail.milestones.map((milestone) => <li className="flex justify-between gap-3 rounded-xl bg-slate-950/70 px-3 py-3 text-sm" key={milestone.id}><span>{milestone.title}</span><span className="text-slate-400">{milestone.status === 'completed' ? 'Bajarildi' : 'Rejada'}</span></li>)}</ol> : <p className="mt-2 text-sm text-slate-400">Bu maqsad uchun bosqichlar yo‘q.</p>}</>}
       </SurfaceCard>}
 
-      {confirmation && <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4" role="presentation"><section aria-labelledby="delete-title" aria-modal="true" className="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-5 shadow-xl" role="dialog"><h2 className="text-lg font-semibold text-white" id="delete-title">Maqsad o‘chirilsinmi?</h2><p className="mt-2 text-sm text-slate-300">“{confirmation.title}” arxivlanadi. Bu amalni tasdiqlang.</p><div className="mt-5 flex flex-wrap gap-3"><button className="min-h-11 rounded-xl bg-rose-500 px-4 font-semibold text-white disabled:opacity-60" disabled={busy} onClick={() => void mutate(() => api.deleteGoal(confirmation.id), 'Maqsad o‘chirildi.')} type="button">{busy ? 'Kutib turing…' : 'O‘chirishni tasdiqlash'}</button><button className="min-h-11 rounded-xl border border-slate-700 px-4 text-sm text-slate-200" disabled={busy} onClick={() => setConfirmation(null)} type="button">Bekor qilish</button></div></section></div>}
+      {confirmation && <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4" role="presentation"><section ref={confirmationDialog} aria-describedby="delete-description" aria-labelledby="delete-title" aria-modal="true" className="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-5 shadow-xl" role="dialog" tabIndex={-1}><h2 className="text-lg font-semibold text-white" id="delete-title">Maqsad o‘chirilsinmi?</h2><p className="mt-2 text-sm text-slate-300" id="delete-description">“{confirmation.title}” arxivlanadi. Bu amalni tasdiqlang.</p><div className="mt-5 flex flex-wrap gap-3"><button className="min-h-11 rounded-xl bg-rose-500 px-4 font-semibold text-white disabled:opacity-60" disabled={busy} onClick={() => void mutate(() => api.deleteGoal(confirmation.id), 'Maqsad o‘chirildi.')} type="button">{busy ? 'Kutib turing…' : 'O‘chirishni tasdiqlash'}</button><button className="min-h-11 rounded-xl border border-slate-700 px-4 text-sm text-slate-200" disabled={busy} onClick={() => setConfirmation(null)} type="button">Bekor qilish</button></div></section></div>}
     </>
   );
 }

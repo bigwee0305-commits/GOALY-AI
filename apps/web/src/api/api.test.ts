@@ -2,8 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { createApiClient, resolveApiMode } from './client.js';
 import { createMockAdapter } from './mock-adapter.js';
 import { createTelegramAdapter, type TelegramEndpointErrorShape } from './telegram-adapter.js';
+import { getUserFacingErrorMessage } from './errors.js';
 
 describe('Telegram endpoint adapter', () => {
+  it('maps platform and service codes to Uzbek messages without leaking unknown SDK text', () => {
+    expect(getUserFacingErrorMessage({ kind: 'platform', type: 'TELEGRAM_SDK_UNAVAILABLE', message: 'SDK missing' }, 'Fallback'))
+      .toContain('Telegram Mini App API topilmadi');
+    expect(getUserFacingErrorMessage({ kind: 'endpoint', code: 'FORBIDDEN', message: 'Forbidden' }, 'Fallback'))
+      .toBe('Bu amalni bajarishga ruxsat yo‘q.');
+    expect(getUserFacingErrorMessage({ kind: 'unknown', message: 'private runtime text' }, 'Qayta urinib ko‘ring.'))
+      .toBe('Qayta urinib ko‘ring.');
+  });
+
   it('resolves callback success values', async () => {
     const adapter = createTelegramAdapter(() => ({
       call: (_name, _input, callback) => callback(null, { user: { first_name: 'Synthetic' } }),

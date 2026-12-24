@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { UserPublic } from '@goaly/shared';
 import type { ApiMode } from '../api/client.js';
 import { api } from '../api/index.js';
-import type { EndpointClientError } from '../api/errors.js';
+import { getUserFacingErrorMessage } from '../api/errors.js';
 import { DemoLabel, PageHeading, SurfaceCard } from '../components/ui.js';
 import { createSubmissionGuard } from './goals-model.js';
 import { settingsDraftFromProfile, validateSettingsDraft, type SettingsDraft } from './settings-model.js';
@@ -12,9 +12,7 @@ const WEEKDAYS = ['Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Sh
 const inputClass = 'mt-1 min-h-11 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-400/20';
 
 function errorMessage(error: unknown) {
-  const candidate = error as Partial<EndpointClientError>;
-  if (candidate?.details?.length) return candidate.details.map((item) => item.message).join(' ');
-  return candidate?.message || 'Sozlamalarni saqlab bo‘lmadi. Qayta urinib ko‘ring.';
+  return getUserFacingErrorMessage(error, 'Sozlamalarni saqlab bo‘lmadi. Qayta urinib ko‘ring.');
 }
 
 function ProfileField({ label, value }: { label: string; value: string }) {

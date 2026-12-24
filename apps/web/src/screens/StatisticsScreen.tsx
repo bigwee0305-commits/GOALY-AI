@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ApiMode } from '../api/client.js';
 import { api } from '../api/index.js';
-import type { EndpointClientError } from '../api/errors.js';
+import { getUserFacingErrorMessage } from '../api/errors.js';
 import type { GoalSummary, GoalStatus, PaceStatus, StatsOverviewResponse, StatsRange } from '@goaly/shared';
 import { DemoLabel, PageHeading, ProgressBar, SurfaceCard } from '../components/ui.js';
 import {
@@ -13,9 +13,7 @@ import {
 } from './statistics-model.js';
 
 function errorMessage(error: unknown) {
-  const candidate = error as Partial<EndpointClientError>;
-  if (candidate?.details?.length) return candidate.details.map((detail) => detail.message).join(' ');
-  return candidate?.message || 'Statistikani yuklab bo‘lmadi.';
+  return getUserFacingErrorMessage(error, 'Statistikani yuklab bo‘lmadi. Qayta urinib ko‘ring.');
 }
 
 function goalStatusLabel(status: GoalStatus) {
@@ -88,20 +86,29 @@ export function StatisticsScreen({ mode }: { mode: ApiMode }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [retryCount, setRetryCount] = useState(0);
+  const mounted = useRef(true);
+  const lastStartedRequest = useRef('');
+  const requestSequence = useRef(0);
 
   useEffect(() => {
-    let current = true;
+    mounted.current = true;
+    const requestKey = `${range}:${retryCount}`;
+    if (lastStartedRequest.current === requestKey) {
+      return () => { mounted.current = false; };
+    }
+    lastStartedRequest.current = requestKey;
+    const request = ++requestSequence.current;
     setLoading(true);
     setError('');
     void Promise.all([api.getStats({ range }), api.listGoals({ limit: 50 })])
       .then(([statsResult, goalsResult]) => {
-        if (!current) return;
+        if (!mounted.current || request !== requestSequence.current) return;
         setStats(statsResult);
         setGoals(goalsResult.items);
       })
-      .catch((reason: unknown) => { if (current) setError(errorMessage(reason)); })
-      .finally(() => { if (current) setLoading(false); });
-    return () => { current = false; };
+      .catch((reason: unknown) => { if (mounted.current && request === requestSequence.current) setError(errorMessage(reason)); })
+      .finally(() => { if (mounted.current && request === requestSequence.current) setLoading(false); });
+    return () => { mounted.current = false; };
   }, [range, retryCount]);
 
   const viewState = getStatisticsViewState(loading, error, stats, goals);

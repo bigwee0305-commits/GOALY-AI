@@ -13,6 +13,30 @@ export interface EndpointClientError extends Error {
   readonly details?: EndpointValidationDetail[];
 }
 
+const USER_MESSAGES: Record<string, string> = {
+  TELEGRAM_SDK_UNAVAILABLE: 'Telegram Mini App API topilmadi. Ilovani Telegram ichida oching yoki demo rejimini tanlang.',
+  FORBIDDEN: 'Bu amalni bajarishga ruxsat yo‘q.',
+  NOT_FOUND: 'So‘ralgan ma’lumot topilmadi.',
+  CONFLICT: 'Ma’lumotlar o‘zgargan. Yangilab, qayta urinib ko‘ring.',
+  IDEMPOTENCY_KEY_CONFLICT: 'Bu progress qaydi avval yuborilgan. Ma’lumotlarni yangilab ko‘ring.',
+  INVALID_STATE: 'Bu amalni hozirgi holatda bajarib bo‘lmaydi.',
+  RATE_LIMITED: 'Juda ko‘p so‘rov yuborildi. Birozdan keyin qayta urinib ko‘ring.',
+  INTERNAL_ERROR: 'Serverda vaqtinchalik xatolik yuz berdi. Qayta urinib ko‘ring.',
+  MOCK_ERROR: 'Demo so‘rovida xatolik yuz berdi. Qayta urinib ko‘ring.',
+};
+
+export function getUserFacingErrorMessage(value: unknown, fallback: string): string {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return fallback;
+  const candidate = value as Partial<EndpointClientError>;
+  if (candidate.details?.length) return candidate.details.map((detail) => detail.message).join(' ');
+  if (candidate.type === 'TELEGRAM_SDK_UNAVAILABLE') return USER_MESSAGES.TELEGRAM_SDK_UNAVAILABLE!;
+  if (candidate.code && USER_MESSAGES[candidate.code]) return USER_MESSAGES[candidate.code]!;
+  if (candidate.kind === 'endpoint' && typeof candidate.message === 'string' && candidate.message.trim()) {
+    return candidate.message;
+  }
+  return fallback;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
   const prototype = Object.getPrototypeOf(value);
