@@ -8,6 +8,7 @@ import {
   MAX_SCALED_VALUE,
   METRIC_DIRECTIONS,
   METRIC_MODES,
+  MILESTONE_STATUSES,
   PLANNING_CADENCES,
   PLANNING_ENGINE_MODES,
   STATS_RANGES,
@@ -1423,4 +1424,396 @@ export function validateStatsOverviewQuery(input = {}) {
   }
 
   return issues.length > 0 ? fail(issues) : ok({ range });
+}
+
+export function validateCreateMilestone(input) {
+  if (!isPlainObject(input)) {
+    return fail([{ field: '', message: 'So‘rov tanasi obyekt bo‘lishi kerak' }]);
+  }
+
+  const issues = [];
+  checkAllowedKeys(input, ['goal_id', 'title', 'sort_order', 'target_value', 'target_date'], issues);
+
+  const goalIdRes = validateUuid(input.goal_id, 'goal_id');
+  if (!goalIdRes.ok) issues.push(...goalIdRes.issues);
+
+  const titleRes = validateString(input.title, 'title', {
+    min: 1,
+    max: TEXT_LIMITS.MILESTONE_TITLE_MAX,
+  });
+  if (!titleRes.ok) issues.push(...titleRes.issues);
+
+  const sortOrder = input.sort_order === undefined ? 0 : input.sort_order;
+  if (
+    typeof sortOrder !== 'number' ||
+    !Number.isInteger(sortOrder) ||
+    sortOrder < 0 ||
+    sortOrder > TEXT_LIMITS.SORT_ORDER_MAX
+  ) {
+    addIssue(issues, 'sort_order', `sort_order 0–${TEXT_LIMITS.SORT_ORDER_MAX} butun son bo‘lishi kerak`);
+  }
+
+  let targetValue = null;
+  if (input.target_value !== undefined && input.target_value !== null) {
+    const valRes = validateDecimalNumber(input.target_value, 'target_value');
+    if (!valRes.ok) issues.push(...valRes.issues);
+    else targetValue = valRes.data;
+  }
+
+  let targetDate = null;
+  if (input.target_date !== undefined && input.target_date !== null) {
+    if (!isValidIsoDate(input.target_date)) {
+      addIssue(issues, 'target_date', 'target_date YYYY-MM-DD haqiqiy sana bo‘lishi kerak');
+    } else {
+      targetDate = input.target_date;
+    }
+  }
+
+  if (issues.length > 0) {
+    return fail(issues);
+  }
+
+  return ok({
+    goal_id: goalIdRes.data,
+    title: titleRes.data,
+    sort_order: sortOrder,
+    target_value: targetValue,
+    target_date: targetDate,
+  });
+}
+
+export function validateUpdateMilestone(input) {
+  if (!isPlainObject(input)) {
+    return fail([{ field: '', message: 'So‘rov tanasi obyekt bo‘lishi kerak' }]);
+  }
+
+  const issues = [];
+  checkAllowedKeys(input, ['title', 'sort_order', 'target_value', 'target_date', 'status'], issues);
+
+  const data = {};
+  let hasField = false;
+
+  if (input.title !== undefined) {
+    hasField = true;
+    const res = validateString(input.title, 'title', {
+      min: 1,
+      max: TEXT_LIMITS.MILESTONE_TITLE_MAX,
+    });
+    if (!res.ok) issues.push(...res.issues);
+    else data.title = res.data;
+  }
+
+  if (input.sort_order !== undefined) {
+    hasField = true;
+    if (
+      typeof input.sort_order !== 'number' ||
+      !Number.isInteger(input.sort_order) ||
+      input.sort_order < 0 ||
+      input.sort_order > TEXT_LIMITS.SORT_ORDER_MAX
+    ) {
+      addIssue(issues, 'sort_order', `sort_order 0–${TEXT_LIMITS.SORT_ORDER_MAX} butun son bo‘lishi kerak`);
+    } else {
+      data.sort_order = input.sort_order;
+    }
+  }
+
+  if (input.target_value !== undefined) {
+    hasField = true;
+    if (input.target_value === null) {
+      data.target_value = null;
+    } else {
+      const res = validateDecimalNumber(input.target_value, 'target_value');
+      if (!res.ok) issues.push(...res.issues);
+      else data.target_value = res.data;
+    }
+  }
+
+  if (input.target_date !== undefined) {
+    hasField = true;
+    if (input.target_date === null) {
+      data.target_date = null;
+    } else if (!isValidIsoDate(input.target_date)) {
+      addIssue(issues, 'target_date', 'target_date YYYY-MM-DD haqiqiy sana bo‘lishi kerak');
+    } else {
+      data.target_date = input.target_date;
+    }
+  }
+
+  if (input.status !== undefined) {
+    hasField = true;
+    if (!isValidEnum(input.status, MILESTONE_STATUSES)) {
+      addIssue(issues, 'status', 'status pending, in_progress, completed yoki skipped bo‘lishi kerak');
+    } else {
+      data.status = input.status;
+    }
+  }
+
+  if (!hasField) {
+    addIssue(issues, '', 'Yangilash uchun kamida bitta maydon yuborilishi kerak');
+  }
+
+  return issues.length > 0 ? fail(issues) : ok(data);
+}
+
+/**
+ * Maqsadni tahrirlashda mavjud DB qatori bilan birlashtirilgan invariantlarni tekshiradi.
+ */
+export function validateResolvedUpdateGoal(patchInput, existingGoal) {
+  const baseRes = validateUpdateGoal(patchInput);
+  if (!baseRes.ok) {
+    return baseRes;
+  }
+
+  const patch = baseRes.data;
+  const issues = [];
+
+  const startValue =
+    typeof existingGoal.start_value === 'number'
+      ? existingGoal.start_value
+      : fromScaledInt(existingGoal.start_value_x100);
+  const currentTargetValue =
+    typeof existingGoal.target_value === 'number'
+      ? existingGoal.target_value
+      : fromScaledInt(existingGoal.target_value_x100);
+
+  const mergedTargetValue = patch.target_value !== undefined ? patch.target_value : currentTargetValue;
+  const mergedDeadlineDate =
+    patch.deadline_date !== undefined ? patch.deadline_date : existingGoal.deadline_date;
+
+  if (mergedDeadlineDate < existingGoal.start_date) {
+    addIssue(issues, 'deadline_date', 'deadline_date start_date dan oldin bo‘lishi mumkin emas');
+  }
+
+  if (existingGoal.metric_direction === 'increase' && mergedTargetValue <= startValue) {
+    addIssue(issues, 'target_value', 'increase yo‘nalishida target_value start_value dan katta bo‘lishi kerak');
+  }
+
+  if (existingGoal.metric_direction === 'decrease' && mergedTargetValue >= startValue) {
+    addIssue(issues, 'target_value', 'decrease yo‘nalishida target_value start_value dan kichik bo‘lishi kerak');
+  }
+
+  if (
+    existingGoal.metric_mode === 'habit' &&
+    (mergedTargetValue < 1 || !Number.isInteger(mergedTargetValue))
+  ) {
+    addIssue(issues, 'target_value', 'habit rejimida target_value 1 dan katta yoki teng butun son bo‘lishi kerak');
+  }
+
+  if (
+    (existingGoal.goal_type === 'savings' || existingGoal.goal_type === 'business') &&
+    mergedTargetValue < 0
+  ) {
+    addIssue(issues, 'target_value', `${existingGoal.goal_type} target_value manfiy bo‘lmasligi kerak`);
+  }
+
+  if (existingGoal.goal_type === 'weight') {
+    const normalizedUnit = String(existingGoal.unit || '').toLowerCase();
+    const limits = WEIGHT_LIMITS[normalizedUnit];
+    if (limits && (mergedTargetValue < limits.min || mergedTargetValue > limits.max)) {
+      addIssue(
+        issues,
+        'target_value',
+        `weight target_value ${limits.min}–${limits.max} ${normalizedUnit} oralig‘ida bo‘lishi kerak`,
+      );
+    }
+  }
+
+  if (issues.length > 0) {
+    return fail(issues);
+  }
+
+  return ok({
+    patch,
+    merged: {
+      target_value: mergedTargetValue,
+      deadline_date: mergedDeadlineDate,
+    },
+  });
+}
+
+/**
+ * Vazifani tahrirlashda mavjud DB qatori bilan birlashtirilgan jadval qoidalarini tekshiradi.
+ */
+export function validateResolvedUpdateTask(patchInput, existingTask) {
+  const baseRes = validateUpdateTask(patchInput);
+  if (!baseRes.ok) {
+    return baseRes;
+  }
+
+  const patch = baseRes.data;
+  const issues = [];
+
+  const mergedWeekdays =
+    patch.scheduled_weekdays !== undefined
+      ? patch.scheduled_weekdays
+      : (existingTask.scheduled_weekdays ?? null);
+  const mergedWeeklyTarget =
+    patch.weekly_target_count !== undefined
+      ? patch.weekly_target_count
+      : (existingTask.weekly_target_count ?? null);
+  const mergedDueDate =
+    patch.due_date !== undefined ? patch.due_date : (existingTask.due_date ?? null);
+
+  const hasWeekdays = mergedWeekdays !== null;
+  const hasWeeklyTarget = mergedWeeklyTarget !== null;
+  const hasDueDate = mergedDueDate !== null;
+
+  if (existingTask.recurrence_type === 'once') {
+    if (hasWeekdays) {
+      addIssue(issues, 'scheduled_weekdays', 'once vazifada scheduled_weekdays ishlatilmaydi');
+    }
+    if (hasWeeklyTarget) {
+      addIssue(issues, 'weekly_target_count', 'once vazifada weekly_target_count ishlatilmaydi');
+    }
+  } else if (existingTask.recurrence_type === 'daily') {
+    if (hasWeekdays) {
+      addIssue(issues, 'scheduled_weekdays', 'daily vazifada scheduled_weekdays ishlatilmaydi');
+    }
+    if (hasWeeklyTarget) {
+      addIssue(issues, 'weekly_target_count', 'daily vazifada weekly_target_count ishlatilmaydi');
+    }
+    if (hasDueDate) {
+      addIssue(issues, 'due_date', 'daily vazifada due_date ishlatilmaydi');
+    }
+  } else if (existingTask.recurrence_type === 'weekly') {
+    if (!hasWeekdays && !hasWeeklyTarget) {
+      addIssue(
+        issues,
+        'scheduled_weekdays',
+        'weekly vazifada scheduled_weekdays yoki weekly_target_count dan kamida biri bo‘lishi shart',
+      );
+    }
+    if (hasWeekdays && hasWeeklyTarget && mergedWeekdays.length !== mergedWeeklyTarget) {
+      addIssue(
+        issues,
+        'weekly_target_count',
+        'weekly_target_count scheduled_weekdays uzunligiga teng bo‘lishi kerak',
+      );
+    }
+    if (hasDueDate) {
+      addIssue(issues, 'due_date', 'weekly vazifada due_date ishlatilmaydi');
+    }
+  }
+
+  if (issues.length > 0) {
+    return fail(issues);
+  }
+
+  return ok({
+    patch,
+    merged: {
+      scheduled_weekdays: mergedWeekdays,
+      weekly_target_count: mergedWeeklyTarget,
+      due_date: mergedDueDate,
+    },
+  });
+}
+
+/**
+ * Check-in tahrirlashda mavjud qator va server aniqlagan entry_type bo'yicha to'liq
+ * yakuniy holatni tekshiradi.
+ */
+export function validateResolvedUpdateCheckIn(patchInput, existingCheckIn, goalContext = null) {
+  const baseRes = validateUpdateCheckInRequest(patchInput);
+  if (!baseRes.ok) {
+    return baseRes;
+  }
+
+  const patch = baseRes.data;
+  const entryType = existingCheckIn.entry_type;
+  if (!isValidEnum(entryType, METRIC_MODES)) {
+    return fail([{ field: 'entry_type', message: 'Noto‘g‘ri server entry_type' }]);
+  }
+
+  const existingDelta =
+    existingCheckIn.value_delta !== undefined
+      ? existingCheckIn.value_delta
+      : existingCheckIn.value_delta_x100 != null
+        ? fromScaledInt(existingCheckIn.value_delta_x100)
+        : null;
+  const existingRecorded =
+    existingCheckIn.recorded_value !== undefined
+      ? existingCheckIn.recorded_value
+      : existingCheckIn.recorded_value_x100 != null
+        ? fromScaledInt(existingCheckIn.recorded_value_x100)
+        : null;
+
+  const resolvedStatus = patch.status !== undefined ? patch.status : existingCheckIn.status;
+  let resolvedDelta = patch.value_delta !== undefined ? patch.value_delta : existingDelta;
+  let resolvedRecorded =
+    patch.recorded_value !== undefined ? patch.recorded_value : existingRecorded;
+  const resolvedOccurredOn =
+    patch.occurred_on !== undefined ? patch.occurred_on : existingCheckIn.occurred_on;
+  const resolvedNote = patch.note !== undefined ? patch.note : (existingCheckIn.note ?? null);
+
+  // Status 'skipped' ga o'tkazilganda va raqamli qiymatlar patchda berilmagan bo'lsa,
+  // DB CHECK invariantiga mos holda avtomatik tozalanadi.
+  if (
+    patch.status === 'skipped' &&
+    patch.value_delta === undefined &&
+    patch.recorded_value === undefined
+  ) {
+    resolvedDelta = null;
+    resolvedRecorded = null;
+  }
+
+  const issues = [];
+
+  if (entryType === 'cumulative') {
+    if (resolvedRecorded !== null) {
+      addIssue(issues, 'recorded_value', 'cumulative rejimida recorded_value null bo‘lishi shart');
+    }
+    if (resolvedStatus === 'done' || resolvedStatus === 'partial') {
+      if (resolvedDelta === null || resolvedDelta <= 0) {
+        addIssue(issues, 'value_delta', 'cumulative done/partial holatida value_delta > 0 bo‘lishi shart');
+      }
+    } else if (resolvedDelta !== null) {
+      addIssue(issues, 'value_delta', 'skipped holatida value_delta null bo‘lishi shart');
+    }
+  } else if (entryType === 'measurement') {
+    if (resolvedDelta !== null) {
+      addIssue(issues, 'value_delta', 'measurement rejimida value_delta null bo‘lishi shart');
+    }
+    if (resolvedStatus === 'partial') {
+      addIssue(issues, 'status', 'measurement rejimida partial holati ruxsat etilmaydi');
+    } else if (resolvedStatus === 'done') {
+      if (resolvedRecorded === null) {
+        addIssue(issues, 'recorded_value', 'measurement done holatida recorded_value majburiy');
+      } else if (goalContext && goalContext.goal_type === 'weight') {
+        const normalizedUnit = String(goalContext.unit || '').toLowerCase();
+        const limits = WEIGHT_LIMITS[normalizedUnit];
+        if (limits && (resolvedRecorded < limits.min || resolvedRecorded > limits.max)) {
+          addIssue(
+            issues,
+            'recorded_value',
+            `weight recorded_value ${limits.min}–${limits.max} ${normalizedUnit} oralig‘ida bo‘lishi kerak`,
+          );
+        }
+      }
+    } else if (resolvedRecorded !== null) {
+      addIssue(issues, 'recorded_value', 'skipped holatida recorded_value null bo‘lishi shart');
+    }
+  } else if (entryType === 'habit') {
+    if (resolvedDelta !== null) {
+      addIssue(issues, 'value_delta', 'habit rejimida value_delta null bo‘lishi shart');
+    }
+    if (resolvedRecorded !== null) {
+      addIssue(issues, 'recorded_value', 'habit rejimida recorded_value null bo‘lishi shart');
+    }
+  }
+
+  if (issues.length > 0) {
+    return fail(issues);
+  }
+
+  return ok({
+    patch,
+    resolved: {
+      status: resolvedStatus,
+      value_delta: resolvedDelta,
+      recorded_value: resolvedRecorded,
+      occurred_on: resolvedOccurredOn,
+      note: resolvedNote,
+    },
+  });
 }

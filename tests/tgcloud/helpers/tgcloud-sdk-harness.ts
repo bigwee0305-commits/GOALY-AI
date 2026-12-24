@@ -38,6 +38,61 @@ export class EndpointError extends Error {
   }
 }
 
+export class BotApiError extends Error {
+  readonly code: number;
+  readonly description: string;
+  readonly method?: string;
+  readonly parameters?: Record<string, unknown>;
+
+  constructor(
+    code: number,
+    description: string,
+    opts?: { method?: string; parameters?: Record<string, unknown> },
+  ) {
+    super(description);
+    this.name = 'BotApiError';
+    this.code = code;
+    this.description = description;
+    this.method = opts?.method;
+    this.parameters = opts?.parameters;
+  }
+}
+
+export class TaskError extends Error {
+  readonly type: string;
+  readonly description: string;
+  readonly parameters?: Record<string, unknown>;
+
+  constructor(type: string, description: string, parameters?: Record<string, unknown>) {
+    super(description);
+    this.name = 'TaskError';
+    this.type = type;
+    this.description = description;
+    this.parameters = parameters;
+  }
+}
+
+function uninjectedCloudSdkProxy(surface: string) {
+  return new Proxy(
+    {},
+    {
+      get(_target, prop) {
+        return () => {
+          throw new Error(
+            `Cloud SDK "${surface}.${String(prop)}" is unavailable locally; inject a test adapter instead.`,
+          );
+        };
+      },
+    },
+  );
+}
+
+export const db = uninjectedCloudSdkProxy('db');
+export const api = uninjectedCloudSdkProxy('api');
+export const tasks = uninjectedCloudSdkProxy('tasks');
+export const cache = uninjectedCloudSdkProxy('cache');
+export const kv = uninjectedCloudSdkProxy('kv');
+
 export interface SqlExpression {
   readonly kind: 'sql';
   readonly text: string;

@@ -2,6 +2,7 @@ import type { z } from 'zod';
 import type {
   createCheckInRequestSchema,
   createGoalSchema,
+  createMilestoneSchema,
   createTaskSchema,
   listGoalsQuerySchema,
   resolvedCheckInInputSchema,
@@ -10,6 +11,7 @@ import type {
   todayTasksQuerySchema,
   updateCheckInRequestSchema,
   updateGoalSchema,
+  updateMilestoneSchema,
   updateTaskSchema,
   updateUserSettingsSchema,
 } from '../schemas/index.js';
@@ -62,6 +64,9 @@ export type ListGoalsQuery = z.infer<typeof listGoalsQuerySchema>;
 export type CreateGoalRequest = z.infer<typeof createGoalSchema>;
 export type CreateGoalInput = z.input<typeof createGoalSchema>;
 export type UpdateGoalRequest = z.infer<typeof updateGoalSchema>;
+export type CreateMilestoneRequest = z.infer<typeof createMilestoneSchema>;
+export type CreateMilestoneInput = z.input<typeof createMilestoneSchema>;
+export type UpdateMilestoneRequest = z.infer<typeof updateMilestoneSchema>;
 
 export interface GoalMetrics {
   progress_percent: number;

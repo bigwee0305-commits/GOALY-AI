@@ -11,6 +11,10 @@ export default defineConfig({
   resolve: {
     alias: {
       'sdk/db': sdkHarnessPath,
+      'sdk/api': sdkHarnessPath,
+      'sdk/tasks': sdkHarnessPath,
+      'sdk/cache': sdkHarnessPath,
+      'sdk/kv': sdkHarnessPath,
       sdk: sdkHarnessPath,
     },
   },

@@ -398,6 +398,33 @@ export const goalSchema = z.object({
   updated_at: isoDateTimeSchema,
 });
 
+export const createMilestoneSchema = z
+  .object({
+    goal_id: uuidSchema,
+    title: z
+      .string()
+      .trim()
+      .min(1, { error: 'Bosqich nomi bo‘sh bo‘lmasligi kerak' })
+      .max(140, { error: 'Bosqich nomi 140 belgidan oshmasligi kerak' }),
+    sort_order: z.number().int().min(0).max(32767).default(0),
+    target_value: decimalNumberSchema.nullable().default(null),
+    target_date: isoDateSchema.nullable().default(null),
+  })
+  .strict();
+
+export const updateMilestoneSchema = z
+  .object({
+    title: z.string().trim().min(1).max(140).optional(),
+    sort_order: z.number().int().min(0).max(32767).optional(),
+    target_value: decimalNumberSchema.nullable().optional(),
+    target_date: isoDateSchema.nullable().optional(),
+    status: milestoneStatusSchema.optional(),
+  })
+  .strict()
+  .refine((data) => Object.values(data).some((value) => value !== undefined), {
+    error: 'Yangilash uchun kamida bitta maydon yuborilishi kerak',
+  });
+
 export const milestoneSchema = z.object({
   id: uuidSchema,
   user_id: uuidSchema,

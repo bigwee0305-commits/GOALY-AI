@@ -1,6 +1,7 @@
 import {
   createCheckInRequestSchema,
   createGoalSchema,
+  createMilestoneSchema,
   createModeScopedCheckInSchema,
   createTaskSchema,
   decimalNumberSchema,
@@ -13,6 +14,7 @@ import {
   todayTasksQuerySchema,
   updateCheckInRequestSchema,
   updateGoalSchema,
+  updateMilestoneSchema,
   updateTaskSchema,
   updateUserSettingsSchema,
   uuidSchema,
@@ -27,12 +29,14 @@ import {
   validateCheckInForMode,
   validateCreateCheckInRequest,
   validateCreateGoal,
+  validateCreateMilestone,
   validateCreateTask,
   validateListGoalsQuery,
   validateStatsOverviewQuery,
   validateTodayTasksQuery,
   validateUpdateCheckInRequest,
   validateUpdateGoal,
+  validateUpdateMilestone,
   validateUpdateTask,
   validateUpdateUserSettings,
 } from '../../tgcloud/lib/validation.js';
@@ -247,6 +251,28 @@ describe('Validation parity (.ok and .data): @goaly/shared (Zod) vs tgcloud/lib/
 
     for (const q of [{}, { range: '7d' }, { range: '365d' }]) {
       expectFullParity(validateStatsOverviewQuery(q), statsOverviewQuerySchema.safeParse(q));
+    }
+
+    // Milestone create/update full parity
+    const milestoneCreates: unknown[] = [
+      { goal_id: GOAL_ID, title: '  Bosqich 1  ' },
+      { goal_id: GOAL_ID, title: 'Bosqich 2', sort_order: 2, target_value: 500.5, target_date: '2027-02-01' },
+      { goal_id: 'bad-id', title: 'Xato' },
+      { goal_id: GOAL_ID, title: '   ' },
+      { goal_id: GOAL_ID, title: 'Bad date', target_date: '2026-02-29' },
+    ];
+    for (const m of milestoneCreates) {
+      expectFullParity(validateCreateMilestone(m), createMilestoneSchema.safeParse(m));
+    }
+
+    const milestoneUpdates: unknown[] = [
+      {},
+      { title: 'Yangi', status: 'in_progress' },
+      { target_date: null, target_value: null },
+      { status: 'invalid' },
+    ];
+    for (const m of milestoneUpdates) {
+      expectFullParity(validateUpdateMilestone(m), updateMilestoneSchema.safeParse(m));
     }
   });
 });

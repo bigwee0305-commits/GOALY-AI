@@ -14,9 +14,13 @@ import {
   validateCheckInForMode,
   validateCreateCheckInRequest,
   validateCreateGoal,
+  validateCreateMilestone,
   validateCreateTask,
   validateDecimalNumber,
   validateListGoalsQuery,
+  validateResolvedUpdateCheckIn,
+  validateResolvedUpdateGoal,
+  validateResolvedUpdateTask,
   validateScheduledWeekdays,
   validateStatsOverviewQuery,
   validateString,
@@ -24,6 +28,7 @@ import {
   validateTodayTasksQuery,
   validateUpdateCheckInRequest,
   validateUpdateGoal,
+  validateUpdateMilestone,
   validateUpdateTask,
   validateUpdateUserSettings,
   validateUuid,
@@ -277,6 +282,111 @@ describe('tgcloud/lib/validation.js helpers', () => {
           idempotency_key: IDEMP_UUID,
         },
         'habit',
+      ).ok,
+    ).toBe(false);
+  });
+
+  it('validates MED-6 milestone CRUD and merged-row goal/task/check-in updates', () => {
+    expect(
+      validateCreateMilestone({
+        goal_id: VALID_UUID,
+        title: '1-bosqich',
+        target_value: 250,
+        target_date: '2027-01-15',
+      }),
+    ).toEqual({
+      ok: true,
+      data: {
+        goal_id: VALID_UUID,
+        title: '1-bosqich',
+        sort_order: 0,
+        target_value: 250,
+        target_date: '2027-01-15',
+      },
+    });
+    expect(validateCreateMilestone({ goal_id: VALID_UUID, title: '  ' }).ok).toBe(false);
+    expect(validateUpdateMilestone({}).ok).toBe(false);
+    expect(validateUpdateMilestone({ status: 'completed' })).toEqual({
+      ok: true,
+      data: { status: 'completed' },
+    });
+
+    // Resolved goal update checks against start_value / start_date / habit / weight
+    const existingGoal = {
+      goal_type: 'weight',
+      metric_mode: 'measurement',
+      metric_direction: 'decrease',
+      unit: 'kg',
+      start_value_x100: 8500,
+      target_value_x100: 7800,
+      start_date: '2026-12-25',
+      deadline_date: '2027-03-25',
+    };
+    expect(validateResolvedUpdateGoal({ target_value: 75 }, existingGoal).ok).toBe(true);
+    expect(validateResolvedUpdateGoal({ target_value: 86 }, existingGoal).ok).toBe(false);
+    expect(validateResolvedUpdateGoal({ target_value: 15 }, existingGoal).ok).toBe(false);
+    expect(validateResolvedUpdateGoal({ deadline_date: '2026-12-20' }, existingGoal).ok).toBe(false);
+
+    // Resolved task update checks recurrence invariants
+    const weeklyTask = {
+      recurrence_type: 'weekly',
+      scheduled_weekdays: [1, 3, 5],
+      weekly_target_count: 3,
+      due_date: null,
+    };
+    expect(validateResolvedUpdateTask({ weekly_target_count: 4 }, weeklyTask).ok).toBe(false);
+    expect(validateResolvedUpdateTask({ due_date: '2027-01-01' }, weeklyTask).ok).toBe(false);
+    expect(
+      validateResolvedUpdateTask({ scheduled_weekdays: null, weekly_target_count: null }, weeklyTask)
+        .ok,
+    ).toBe(false);
+    expect(
+      validateResolvedUpdateTask({ scheduled_weekdays: [1, 4], weekly_target_count: 2 }, weeklyTask)
+        .ok,
+    ).toBe(true);
+
+    // Resolved check-in update checks entry_type & auto-clears values on status -> skipped
+    const existingCumulative = {
+      entry_type: 'cumulative',
+      status: 'done',
+      value_delta_x100: 1000,
+      recorded_value_x100: null,
+      occurred_on: '2026-12-24',
+      note: 'Ok',
+    };
+    expect(validateResolvedUpdateCheckIn({ status: 'skipped' }, existingCumulative)).toEqual({
+      ok: true,
+      data: {
+        patch: { status: 'skipped' },
+        resolved: {
+          status: 'skipped',
+          value_delta: null,
+          recorded_value: null,
+          occurred_on: '2026-12-24',
+          note: 'Ok',
+        },
+      },
+    });
+    // Switching skipped cumulative -> done without value_delta fails
+    expect(
+      validateResolvedUpdateCheckIn(
+        { status: 'done' },
+        { ...existingCumulative, status: 'skipped', value_delta_x100: null },
+      ).ok,
+    ).toBe(false);
+    // Measurement weight bounds enforced on edit
+    expect(
+      validateResolvedUpdateCheckIn(
+        { recorded_value: 10 },
+        {
+          entry_type: 'measurement',
+          status: 'done',
+          value_delta_x100: null,
+          recorded_value_x100: 8000,
+          occurred_on: '2026-12-24',
+          note: null,
+        },
+        { goal_type: 'weight', unit: 'kg' },
       ).ok,
     ).toBe(false);
   });
