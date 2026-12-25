@@ -48,6 +48,10 @@ Bu lokal health-only scaffold; Telegram Mini App endpointlari bu serverda mavjud
 - `GET http://127.0.0.1:8787/health`
 - `GET http://127.0.0.1:8787/api/v1/health`
 
+### Local Telegram bot runner (Node.js 24)
+
+`npm.cmd run bot:local` starts a separate long-polling development runner. See [local bot runner instructions](docs/local-bot-runner.md) for protected environment configuration, webhook conflict behavior, and limitations. It is not part of the Telegram Serverless deployment runtime.
+
 ## Tekshiruv va Build buyruqlari
 
 ```powershell

@@ -7,7 +7,7 @@ import {
   createInvalidStateError,
   createNotFoundError,
   createValidationError,
-} from '../errors.js';
+} from '../errors-core.js';
 import {
   toScaledInt,
   validateCheckInForMode,

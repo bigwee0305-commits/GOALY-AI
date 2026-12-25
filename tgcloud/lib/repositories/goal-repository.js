@@ -1,4 +1,4 @@
-import { fromSqlJson, toSqlJson } from '../adapters/db.js';
+import { fromSqlJson, toSqlJson } from '../db-values.js';
 import { fromScaledInt } from '../validation.js';
 
 export function mapGoalRow(row) {

@@ -1,4 +1,4 @@
-import { createInvalidStateError } from '../errors.js';
+import { createCoreInvalidStateError as createInvalidStateError } from '../errors-core.js';
 import { addDays, countScheduledOccurrences, diffDays } from './timezone.js';
 
 /**

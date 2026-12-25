@@ -1,4 +1,5 @@
 import { EndpointError } from 'sdk';
+import { GoalyEndpointError } from './errors-core.js';
 import { ERROR_CODES } from './constants.js';
 
 /**
@@ -94,7 +95,7 @@ export function createRateLimitedError(retryAfterSeconds) {
 }
 
 export function isEndpointError(err) {
-  return err instanceof EndpointError;
+  return err instanceof EndpointError || err instanceof GoalyEndpointError;
 }
 
 export function assertValid(validationResult, message = 'Kirish ma‘lumotlari noto‘g‘ri') {

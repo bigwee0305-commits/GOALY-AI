@@ -5,7 +5,7 @@ import {
   assertValid,
   createConflictError,
   createNotFoundError,
-} from '../errors.js';
+} from '../errors-core.js';
 import {
   toScaledInt,
   validateCreateGoal,

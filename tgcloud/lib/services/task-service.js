@@ -1,5 +1,5 @@
 import { getIsoWeekday, getLocalDate, getWeekBounds } from '../domain/timezone.js';
-import { assertValid, createNotFoundError } from '../errors.js';
+import { assertCoreValid as assertValid, createCoreNotFoundError as createNotFoundError } from '../errors-core.js';
 import {
   fromScaledInt,
   toScaledInt,

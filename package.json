@@ -14,6 +14,7 @@
   "scripts": {
     "dev:web": "npm run dev --workspace=@goaly/web",
     "dev:api": "npm run dev --workspace=@goaly/api",
+    "bot:local": "node tools/local-bot/runner.mjs",
     "build": "npm run build --workspace=@goaly/shared && npm run build --workspace=@goaly/web && npm run build --workspace=@goaly/api",
     "build:web": "npm run build --workspace=@goaly/web",
     "build:api": "npm run build --workspace=@goaly/api",

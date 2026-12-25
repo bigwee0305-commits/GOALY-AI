@@ -1,4 +1,4 @@
-import { fromSqlBool, toSqlBool } from '../adapters/db.js';
+import { fromSqlBool, toSqlBool } from '../db-values.js';
 import {
   DEFAULT_LANGUAGE_CODE,
   DEFAULT_REMINDER_TIME_LOCAL,

@@ -1,4 +1,7 @@
 import { db as sdkDbDefault } from 'sdk';
+import { fromSqlBool, fromSqlJson, toSqlBool, toSqlJson } from '../db-values.js';
+
+export { fromSqlBool, fromSqlJson, toSqlBool, toSqlJson } from '../db-values.js';
 
 /**
  * Telegram Serverless Database Adapter (`tgcloud/lib/adapters/db.js`).
@@ -14,25 +17,6 @@ import { db as sdkDbDefault } from 'sdk';
  *   lokal SQLite 3 (`node:sqlite`) da tekshirilgan, ammo waitlist ochilgach cloud runtime'da
  *   alohida smoke-test bilan tasdiqlanishi shart.
  */
-
-export function toSqlBool(value) {
-  return value ? 1 : 0;
-}
-
-export function fromSqlBool(value) {
-  return value === 1 || value === true;
-}
-
-export function toSqlJson(value) {
-  if (value === undefined || value === null) return null;
-  return JSON.stringify(value);
-}
-
-export function fromSqlJson(value, fallback = null) {
-  if (value === undefined || value === null) return fallback;
-  if (typeof value !== 'string') return value;
-  return JSON.parse(value);
-}
 
 export function createTgCloudDbAdapter(sdkDb = sdkDbDefault) {
   return {

@@ -1,4 +1,6 @@
+import { EndpointError } from 'sdk';
 import { createValidationError } from './errors.js';
+import { GoalyEndpointError } from './errors-core.js';
 import { createServices } from './services/index.js';
 
 /**
@@ -26,9 +28,16 @@ export function createEndpointRunner(handlerFn, adapterOverrides) {
       throw createValidationError('So‘rov tanasi JSON obyekt bo‘lishi kerak');
     }
 
-    const services = createServices(adapterOverrides);
-    const user = await services.auth.resolveMiniAppUser(ctx);
-    return handlerFn({ input, user, services, ctx });
+    try {
+      const services = createServices(adapterOverrides);
+      const user = await services.auth.resolveMiniAppUser(ctx);
+      return await handlerFn({ input, user, services, ctx });
+    } catch (error) {
+      if (error instanceof GoalyEndpointError) {
+        throw new EndpointError(error.message, error.parameters);
+      }
+      throw error;
+    }
   };
 }
 

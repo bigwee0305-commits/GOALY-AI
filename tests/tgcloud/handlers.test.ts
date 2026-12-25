@@ -77,7 +77,7 @@ describe('tgcloud/handlers — thin Telegram Bot handlers (/start, /help, /app, 
       // /app directs user to Mini App without hardcoding unconfigured URL
       const appRes = await env.handleMessage({ chat, from, text: '/app' });
       expect(appRes.command).toBe('/app');
-      expect(env.sendMessage.mock.calls[2]?.[0].text).toContain('Menu tugmasi');
+      expect(env.sendMessage.mock.calls[2]?.[0].text).toContain('Mini App URL sozlanmagan');
 
       // Plain text fallback guides to /app and /help
       const fallbackRes = await env.handleMessage({ chat, from, text: 'hello' });

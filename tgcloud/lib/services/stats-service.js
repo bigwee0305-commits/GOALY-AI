@@ -1,6 +1,6 @@
 import { computeGoalMetrics, computeStreak } from '../domain/progress.js';
 import { addDays, enumerateDates, getLocalDate } from '../domain/timezone.js';
-import { assertValid } from '../errors.js';
+import { assertCoreValid as assertValid } from '../errors-core.js';
 import { validateStatsOverviewQuery } from '../validation.js';
 
 const RANGE_TO_DAYS = Object.freeze({

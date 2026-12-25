@@ -1,5 +1,9 @@
 import { DEFAULT_LANGUAGE_CODE, DEFAULT_TIMEZONE, TEXT_LIMITS } from '../constants.js';
-import { assertValid, createForbiddenError, createNotFoundError } from '../errors.js';
+import {
+  assertCoreValid as assertValid,
+  createCoreForbiddenError as createForbiddenError,
+  createCoreNotFoundError as createNotFoundError,
+} from '../errors-core.js';
 import {
   isValidIanaTimeZone,
   isValidLanguageCode,

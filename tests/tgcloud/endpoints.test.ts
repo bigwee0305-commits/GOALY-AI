@@ -13,6 +13,7 @@ import {
   endpointDefinitions,
 } from '../../tgcloud/lib/endpoints/definitions.js';
 import { createEndpointRunner } from '../../tgcloud/lib/entrypoint-runtime.js';
+import { EndpointError } from './helpers/tgcloud-sdk-harness.js';
 import { createSqliteTestDbAdapter } from './helpers/sqlite-db-adapter.js';
 
 const ENDPOINTS_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '../../tgcloud/endpoints');
@@ -180,6 +181,8 @@ describe('tgcloud/endpoints — Mini App API (thin, auth only via ctx.initData.u
       ).rejects.toMatchObject(notFound);
 
       // Malformed ids -> validation error, not crash
+      await expect(env.call('getGoal', { goal_id: 'nope' }, ALICE))
+        .rejects.toBeInstanceOf(EndpointError);
       await expect(env.call('getGoal', { goal_id: 'nope' }, ALICE)).rejects.toMatchObject({
         parameters: { code: ERROR_CODES.VALIDATION_ERROR },
       });

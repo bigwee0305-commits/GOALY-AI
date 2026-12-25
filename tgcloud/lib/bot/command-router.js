@@ -1,5 +1,25 @@
 import { APP_NAME } from '../constants.js';
-import { createServices } from '../services/index.js';
+import { createServicesWithAdapters } from '../services/container.js';
+import { createClockAdapter, createIdGenerator } from '../adapters/runtime.js';
+
+async function getServices(adapterOverrides) {
+  if (adapterOverrides?.db && adapterOverrides?.botApi) {
+    const adapters = {
+      ...adapterOverrides,
+      clock: adapterOverrides.clock ?? createClockAdapter(),
+      idGenerator: adapterOverrides.idGenerator ?? createIdGenerator(),
+      taskQueue: adapterOverrides.taskQueue ?? {
+        enqueue: async () => { throw new Error('Scheduled tasks are unavailable in this bot runner.'); },
+      },
+    };
+    return createServicesWithAdapters(adapters);
+  }
+
+  // The Serverless adapter graph is loaded only when a runtime handler is invoked
+  // without explicitly injected local/test adapters.
+  const { createServices } = await import('../services/index.js');
+  return createServices(adapterOverrides);
+}
 
 /**
  * Telegram Bot komanda va callback routeri (`tgcloud/lib/bot/command-router.js`).
@@ -46,7 +66,7 @@ function buildAppInlineKeyboard(miniAppUrl) {
 function buildStartText(user, todaySummary, miniAppUrl) {
   const openHint = isSafeHttpsUrl(miniAppUrl)
     ? 'Pastdagi tugma orqali Mini App’ni ochib maqsadlaringizni boshqaring.'
-    : 'Pastdagi Telegram Menu tugmasi orqali Mini App’ni ochib maqsadlaringizni boshqaring.';
+    : 'Mini App URL sozlanmagan. Administrator havolani sozlagach, /app orqali ochishingiz mumkin.';
 
   return [
     `Assalomu alaykum, ${user.first_name}! ${APP_NAME} ga xush kelibsiz.`,
@@ -83,9 +103,9 @@ function buildAppText(user, miniAppUrl) {
     return `🚀 ${user.first_name}, ${APP_NAME} Mini App’ni ochish uchun pastdagi tugmani bosing.`;
   }
   return [
-    `🚀 ${user.first_name}, ${APP_NAME} Mini App’ni Telegram chat pastidagi Menu tugmasi orqali oching.`,
+    `🚀 ${user.first_name}, ${APP_NAME} Mini App URL sozlanmagan. Administrator ommaviy HTTPS havolani sozlashi kerak.`,
     '',
-    'Maqsadlar, bugungi vazifalar va statistika shu yerda sinxron ishlaydi.',
+    'Havola sozlangach /app buyrug‘ini qayta yuboring.',
   ].join('\n');
 }
 
@@ -112,7 +132,7 @@ export function createMessageHandler(adapterOverrides = {}, { miniAppUrl = null 
       return { ignored: true };
     }
 
-    const services = createServices(adapterOverrides);
+    const services = await getServices(adapterOverrides);
     const { botApi } = services.adapters;
     const chatId = message.chat.id;
     const user = await services.auth.resolveBotUser(message.from);
@@ -161,7 +181,7 @@ export function createCallbackQueryHandler(adapterOverrides = {}, { miniAppUrl =
       return { ignored: true };
     }
 
-    const services = createServices(adapterOverrides);
+    const services = await getServices(adapterOverrides);
     const { botApi } = services.adapters;
     const user = await services.auth.resolveBotUser(callbackQuery.from);
     const chatId = callbackQuery.message?.chat?.id ?? callbackQuery.from.id;
