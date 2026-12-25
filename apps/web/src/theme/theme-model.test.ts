@@ -92,7 +92,7 @@ describe('theme-model — Dark/Light theme resolution, persistence, and Telegram
       telegram: {
         colorScheme: 'light',
         themeParams: { accent_text_color: '#3b82f6' },
-        viewport: { height: 700, stableHeight: 684, isExpanded: true },
+        viewport: { height: 700, stableHeight: 684, isExpanded: true, topInset: 88, bottomInset: 16 },
       },
       webApp: { setHeaderColor, setBackgroundColor },
     });
@@ -100,6 +100,8 @@ describe('theme-model — Dark/Light theme resolution, persistence, and Telegram
     expect(root.dataset.theme).toBe('light');
     expect(root.style.colorScheme).toBe('light');
     expect(props.get('--goaly-viewport-height')).toBe('684px');
+    expect(props.get('--goaly-tg-top-inset')).toBe('88px');
+    expect(props.get('--goaly-tg-bottom-inset')).toBe('16px');
     expect(props.get('--goaly-tg-accent-hint')).toBe('#3b82f6');
     expect(setHeaderColor).toHaveBeenCalledWith(getTelegramCanvasColor('light'));
     expect(setBackgroundColor).toHaveBeenCalledWith(getTelegramCanvasColor('light'));
@@ -109,6 +111,8 @@ describe('theme-model — Dark/Light theme resolution, persistence, and Telegram
     expect(root.dataset.theme).toBe('dark');
     expect(root.style.colorScheme).toBe('dark');
     expect(props.has('--goaly-viewport-height')).toBe(false);
+    expect(props.has('--goaly-tg-top-inset')).toBe(false);
+    expect(props.has('--goaly-tg-bottom-inset')).toBe(false);
     expect(props.has('--goaly-tg-accent-hint')).toBe(false);
   });
 

@@ -133,6 +133,20 @@ export function applyThemeToDocument(
       root.style.removeProperty('--goaly-viewport-height');
     }
 
+    const topInset = options.telegram?.viewport.topInset;
+    if (topInset !== undefined && topInset > 0) {
+      root.style.setProperty('--goaly-tg-top-inset', `${Math.round(topInset)}px`);
+    } else {
+      root.style.removeProperty('--goaly-tg-top-inset');
+    }
+
+    const bottomInset = options.telegram?.viewport.bottomInset;
+    if (bottomInset !== undefined && bottomInset > 0) {
+      root.style.setProperty('--goaly-tg-bottom-inset', `${Math.round(bottomInset)}px`);
+    } else {
+      root.style.removeProperty('--goaly-tg-bottom-inset');
+    }
+
     // Expose available Telegram themeParams as optional reference variables
     // without overriding GOALY AI's accessible contrast tokens.
     const tgAccent = options.telegram?.themeParams.accent_text_color;

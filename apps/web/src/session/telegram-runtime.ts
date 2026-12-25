@@ -14,6 +14,13 @@ export interface TelegramHapticFeedbackSurface {
   selectionChanged?: () => void;
 }
 
+export interface TelegramSafeAreaInset {
+  top?: number;
+  bottom?: number;
+  left?: number;
+  right?: number;
+}
+
 export interface TelegramWebAppSurface {
   Serverless?: TelegramServerlessSurface;
   initData?: string;
@@ -24,6 +31,9 @@ export interface TelegramWebAppSurface {
   viewportHeight?: unknown;
   viewportStableHeight?: unknown;
   isExpanded?: unknown;
+  isFullscreen?: unknown;
+  safeAreaInset?: TelegramSafeAreaInset;
+  contentSafeAreaInset?: TelegramSafeAreaInset;
   onEvent?: (eventType: string, handler: () => void) => void;
   offEvent?: (eventType: string, handler: () => void) => void;
   setHeaderColor?: (color: string) => void;
@@ -39,6 +49,9 @@ export interface TelegramRuntimeSnapshot {
     height?: number;
     stableHeight?: number;
     isExpanded?: boolean;
+    isFullscreen?: boolean;
+    topInset?: number;
+    bottomInset?: number;
   };
 }
 
@@ -70,6 +83,23 @@ export function readTelegramRuntimeSnapshot(
     const height = finiteNumber(webApp?.viewportHeight);
     const stableHeight = finiteNumber(webApp?.viewportStableHeight);
     const isExpanded = typeof webApp?.isExpanded === 'boolean' ? webApp.isExpanded : undefined;
+    const isFullscreen = typeof webApp?.isFullscreen === 'boolean' ? webApp.isFullscreen : undefined;
+
+    const safeTop = finiteNumber(webApp?.safeAreaInset?.top) ?? 0;
+    const contentTop = finiteNumber(webApp?.contentSafeAreaInset?.top) ?? 0;
+    const rawTopInset = safeTop + contentTop;
+    const topInset =
+      rawTopInset > 0
+        ? Math.round(rawTopInset)
+        : isFullscreen
+          ? 88
+          : undefined;
+
+    const safeBottom = finiteNumber(webApp?.safeAreaInset?.bottom) ?? 0;
+    const contentBottom = finiteNumber(webApp?.contentSafeAreaInset?.bottom) ?? 0;
+    const rawBottomInset = safeBottom + contentBottom;
+    const bottomInset = rawBottomInset > 0 ? Math.round(rawBottomInset) : undefined;
+
     const colorScheme =
       webApp?.colorScheme === 'light' || webApp?.colorScheme === 'dark'
         ? webApp.colorScheme
@@ -82,6 +112,9 @@ export function readTelegramRuntimeSnapshot(
         ...(height !== undefined ? { height } : {}),
         ...(stableHeight !== undefined ? { stableHeight } : {}),
         ...(isExpanded !== undefined ? { isExpanded } : {}),
+        ...(isFullscreen !== undefined ? { isFullscreen } : {}),
+        ...(topInset !== undefined ? { topInset } : {}),
+        ...(bottomInset !== undefined ? { bottomInset } : {}),
       },
     };
   } catch {

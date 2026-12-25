@@ -1486,7 +1486,7 @@
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding: 12px 0 0;
+  padding: calc(12px + var(--goaly-safe-top)) 0 0;
   background: rgba(18, 21, 46, 0.56);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
@@ -1790,8 +1790,39 @@
     padding: calc(12px + var(--goaly-safe-top)) 14px calc(96px + var(--goaly-safe-bottom));
   }
 
+  .goaly-header {
+    margin-bottom: 14px;
+    gap: 6px;
+  }
+
+  .goaly-logo {
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+    font-size: 19px;
+  }
+
+  .goaly-brand-name {
+    font-size: 17px;
+  }
+
   .goaly-brand-subtitle {
     display: none;
+  }
+
+  .goaly-header-actions {
+    gap: 6px;
+  }
+
+  .goaly-icon-button {
+    width: 36px;
+    height: 36px;
+  }
+
+  .goaly-streak-badge {
+    height: 34px;
+    padding: 0 11px;
+    font-size: 12.5px;
   }
 
   .goaly-streak-big-num {

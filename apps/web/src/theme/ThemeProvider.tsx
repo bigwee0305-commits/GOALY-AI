@@ -74,11 +74,21 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       setTelegramSnapshot(readTelegramThemeSnapshot(webApp));
     };
 
+    refreshTelegram();
+    const lateSync = window.setTimeout(refreshTelegram, 250);
+
     webApp.onEvent('themeChanged', refreshTelegram);
     webApp.onEvent('viewportChanged', refreshTelegram);
+    webApp.onEvent('safeAreaChanged', refreshTelegram);
+    webApp.onEvent('contentSafeAreaChanged', refreshTelegram);
+    webApp.onEvent('fullscreenChanged', refreshTelegram);
     return () => {
+      window.clearTimeout(lateSync);
       webApp.offEvent?.('themeChanged', refreshTelegram);
       webApp.offEvent?.('viewportChanged', refreshTelegram);
+      webApp.offEvent?.('safeAreaChanged', refreshTelegram);
+      webApp.offEvent?.('contentSafeAreaChanged', refreshTelegram);
+      webApp.offEvent?.('fullscreenChanged', refreshTelegram);
     };
   }, []);
 
