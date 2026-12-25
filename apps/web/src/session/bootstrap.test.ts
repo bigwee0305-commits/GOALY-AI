@@ -193,4 +193,31 @@ describe('session bootstrap', () => {
     });
     expect(notifications).toBe(2);
   });
+
+  it('bootstraps http mode when Telegram initData is present and reports unavailable without it', async () => {
+    const unavailable = createSessionBootstrap({
+      mode: 'http',
+      getWebApp: () => ({ ready: vi.fn() }),
+      loadProfile: vi.fn(),
+    });
+    await unavailable.start();
+    expect(unavailable.getSnapshot().status).toBe('unavailable');
+
+    const ready = vi.fn();
+    const expand = vi.fn();
+    const loadProfile = vi.fn().mockResolvedValue(profile('HTTP user'));
+    const okBootstrap = createSessionBootstrap({
+      mode: 'http',
+      getWebApp: () => ({ initData: 'auth_date=1&hash=abc', ready, expand }),
+      loadProfile,
+    });
+    await okBootstrap.start();
+    expect(ready).toHaveBeenCalledOnce();
+    expect(expand).toHaveBeenCalledOnce();
+    expect(okBootstrap.getSnapshot()).toMatchObject({
+      mode: 'http',
+      status: 'ready',
+      profile: { first_name: 'HTTP user' },
+    });
+  });
 });

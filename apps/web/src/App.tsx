@@ -1,5 +1,6 @@
 import { useReducer, useState } from 'react';
 import { APP_NAME } from '@goaly/shared';
+import { isDemoMode, type ApiMode } from './api/client.js';
 import { getAppContentStatus, navigationReducer } from './app-model.js';
 import { AppShell } from './components/AppShell.js';
 import { ThemeToggle } from './components/ThemeToggle.js';
@@ -18,7 +19,7 @@ function SessionStatusPanel({
   retry,
 }: {
   status: 'loading' | 'unavailable' | 'error';
-  mode: 'mock' | 'demo' | 'telegram';
+  mode: ApiMode;
   message?: string;
   retry: () => Promise<void>;
 }) {
@@ -51,7 +52,7 @@ function SessionStatusPanel({
           <ThemeToggle />
         </div>
 
-        {mode !== 'telegram' && (
+        {isDemoMode(mode) && (
           <div className="mt-4">
             <Badge tone="warning">
               Demo ma’lumotlar: sintetik namuna, Telegram akkauntingizga ulanmagan.

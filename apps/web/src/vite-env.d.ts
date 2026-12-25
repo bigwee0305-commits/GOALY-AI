@@ -2,7 +2,8 @@
 
 interface ImportMetaEnv {
   readonly VITE_API_BASE_URL?: string;
-  readonly VITE_GOALY_API_MODE?: 'mock' | 'demo' | 'telegram';
+  readonly VITE_GOALY_API_URL?: string;
+  readonly VITE_GOALY_API_MODE?: 'mock' | 'demo' | 'telegram' | 'http';
   readonly DEV: boolean;
   readonly PROD: boolean;
 }

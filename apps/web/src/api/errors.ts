@@ -15,12 +15,19 @@ export interface EndpointClientError extends Error {
 
 const USER_MESSAGES: Record<string, string> = {
   TELEGRAM_SDK_UNAVAILABLE: 'Telegram Mini App API topilmadi. Ilovani Telegram ichida oching yoki demo rejimini tanlang.',
+  UNAUTHORIZED: 'Sessiya muddati tugagan yoki tasdiqlanmadi. Ilovani Telegram ichida qayta oching.',
+  AUTH_EXPIRED: 'Telegram sessiyasi eskirgan. Ilovani yopib, botdan qayta oching.',
+  INVALID_INIT_DATA: 'Telegram autentifikatsiya ma’lumotlari noto‘g‘ri. Ilovani bot orqali qayta oching.',
   FORBIDDEN: 'Bu amalni bajarishga ruxsat yo‘q.',
   NOT_FOUND: 'So‘ralgan ma’lumot topilmadi.',
   CONFLICT: 'Ma’lumotlar o‘zgargan. Yangilab, qayta urinib ko‘ring.',
   IDEMPOTENCY_KEY_CONFLICT: 'Bu progress qaydi avval yuborilgan. Ma’lumotlarni yangilab ko‘ring.',
   INVALID_STATE: 'Bu amalni hozirgi holatda bajarib bo‘lmaydi.',
+  INVALID_JSON: 'Yuborilgan so‘rov formati noto‘g‘ri.',
+  VALIDATION_ERROR: 'Kiritilgan ma’lumotlarni tekshirib, qayta urinib ko‘ring.',
   RATE_LIMITED: 'Juda ko‘p so‘rov yuborildi. Birozdan keyin qayta urinib ko‘ring.',
+  SERVICE_UNAVAILABLE: 'Backend xizmati hozircha sozlanmagan yoki vaqtincha band.',
+  INTERNAL_SERVER_ERROR: 'Serverda vaqtinchalik xatolik yuz berdi. Qayta urinib ko‘ring.',
   INTERNAL_ERROR: 'Serverda vaqtinchalik xatolik yuz berdi. Qayta urinib ko‘ring.',
   MOCK_ERROR: 'Demo so‘rovida xatolik yuz berdi. Qayta urinib ko‘ring.',
 };

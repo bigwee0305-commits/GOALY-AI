@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import type { CheckInStatus, TodayTaskItem } from '@goaly/shared';
-import type { ApiMode } from '../api/client.js';
+import { isDemoMode, type ApiMode } from '../api/client.js';
 import { getUserFacingErrorMessage } from '../api/errors.js';
 import { api } from '../api/index.js';
 import type { AppScreen } from '../app-model.js';
@@ -548,7 +548,7 @@ export function HomeScreen({
               <CalendarIcon />
               <span>{formattedDate}</span>
             </span>
-            {mode !== 'telegram' && <DemoLabel>Demo rejimi</DemoLabel>}
+            {isDemoMode(mode) && <DemoLabel>Demo rejimi</DemoLabel>}
           </div>
           <h1>
             {greeting}, {displayName}!

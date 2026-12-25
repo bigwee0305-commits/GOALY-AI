@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { GoalStatus, GoalSummary, PaceStatus, StatsOverviewResponse, StatsRange } from '@goaly/shared';
-import type { ApiMode } from '../api/client.js';
+import { isDemoMode, type ApiMode } from '../api/client.js';
 import { getUserFacingErrorMessage } from '../api/errors.js';
 import { api } from '../api/index.js';
 import {
@@ -272,7 +272,7 @@ export function StatisticsScreen({ mode }: { mode: ApiMode }) {
           <p className="goaly-page-banner-eyebrow">Natijalar tahlili</p>
           <h1>Statistika</h1>
           <p>Maqsadlaringiz, kunlik izchillik va umumiy sur’at bo‘yicha batafsil ko‘rinish.</p>
-          {mode !== 'telegram' && (
+          {isDemoMode(mode) && (
             <div className="mt-3">
               <DemoLabel>Demo rejimi — jonli statistika</DemoLabel>
             </div>

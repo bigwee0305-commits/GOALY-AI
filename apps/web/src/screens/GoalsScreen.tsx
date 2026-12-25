@@ -13,7 +13,7 @@ import {
   type PaceStatus,
   type UpdateGoalRequest,
 } from '@goaly/shared';
-import type { ApiMode } from '../api/client.js';
+import { isDemoMode, type ApiMode } from '../api/client.js';
 import { getUserFacingErrorMessage } from '../api/errors.js';
 import { api } from '../api/index.js';
 import { GoalCategoryIcon, PlusIcon, TargetIcon } from '../components/icons.js';
@@ -506,7 +506,7 @@ export function GoalsScreen({ mode }: { mode: ApiMode }) {
           <p className="goaly-page-banner-eyebrow">Rejalaringiz</p>
           <h1>Maqsadlar</h1>
           <p>Shaxsiy maqsadlaringizni yarating, yo‘nalishlar bo‘yicha kuzating va bosqichma-bosqich amalga oshiring.</p>
-          {mode !== 'telegram' && (
+          {isDemoMode(mode) && (
             <div className="mt-3">
               <DemoLabel>Demo rejimi — o‘zgarishlar jonli saqlanadi</DemoLabel>
             </div>

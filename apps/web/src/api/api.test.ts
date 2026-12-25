@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createApiClient, resolveApiMode } from './client.js';
+import { createApiClient, isDemoMode, resolveApiMode } from './client.js';
+import { createHttpAdapter } from './http-adapter.js';
 import { createMockAdapter } from './mock-adapter.js';
 import { createTelegramAdapter, type TelegramEndpointErrorShape } from './telegram-adapter.js';
-import { getUserFacingErrorMessage } from './errors.js';
+import { createEndpointClientError, getUserFacingErrorMessage } from './errors.js';
 
 describe('Telegram endpoint adapter', () => {
   it('maps platform and service codes to Uzbek messages without leaking unknown SDK text', () => {
@@ -230,5 +231,173 @@ describe('adapter selection', () => {
       kind: 'platform',
       type: 'TELEGRAM_SDK_UNAVAILABLE',
     });
+  });
+
+  it('resolves http mode when configured and distinguishes demo from production backends', () => {
+    expect(resolveApiMode({ mode: 'http', isProduction: true })).toBe('http');
+    expect(resolveApiMode({ isProduction: true, apiBaseUrl: 'https://goaly-api.example.workers.dev' })).toBe('http');
+    expect(isDemoMode('mock')).toBe(true);
+    expect(isDemoMode('demo')).toBe(true);
+    expect(isDemoMode('telegram')).toBe(false);
+    expect(isDemoMode('http')).toBe(false);
+  });
+});
+
+describe('Cloudflare Worker HTTP adapter', () => {
+  it('exchanges Telegram initData for a Bearer JWT, sends authorized requests, and refreshes once on 401', async () => {
+    let profileCalls = 0;
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith('/api/v1/auth/telegram')) {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            data: {
+              token: profileCalls === 0 ? 'jwt-token-1' : 'jwt-token-2',
+              expires_at: new Date(Date.now() + 3600_000).toISOString(),
+              user: { first_name: 'Worker User' },
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      if (url.endsWith('/api/v1/profile')) {
+        profileCalls += 1;
+        const auth = (init?.headers as Record<string, string>)?.Authorization;
+        if (profileCalls === 1 && auth === 'Bearer jwt-token-1') {
+          return new Response(
+            JSON.stringify({ ok: false, error: { code: 'EXPIRED_TOKEN', message: 'Expired' } }),
+            { status: 401, headers: { 'content-type': 'application/json' } },
+          );
+        }
+        return new Response(
+          JSON.stringify({ ok: true, data: { user: { first_name: 'Worker User' } } }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      return new Response(JSON.stringify({ ok: false, error: { code: 'NOT_FOUND', message: 'Not found' } }), { status: 404 });
+    }) as unknown as typeof fetch;
+
+    const adapter = createHttpAdapter({
+      baseUrl: 'https://goaly-api.example.workers.dev/',
+      getInitData: () => 'auth_date=1700000000&hash=abc&user=%7B%22id%22%3A1%7D',
+      getTimezone: () => 'Asia/Tashkent',
+      fetchImpl,
+    });
+
+    await expect(adapter.call('getProfile', {})).resolves.toEqual({
+      user: { first_name: 'Worker User' },
+    });
+    expect(profileCalls).toBe(2);
+    expect(fetchImpl).toHaveBeenCalledTimes(4); // auth1 + profile(401) + auth2 + profile(200)
+  });
+
+  it('rejects cleanly when Telegram initData is absent in http mode', async () => {
+    const adapter = createHttpAdapter({
+      baseUrl: 'https://goaly-api.example.workers.dev',
+      getInitData: () => undefined,
+    });
+    await expect(adapter.call('getProfile', {})).rejects.toMatchObject({
+      kind: 'platform',
+      type: 'TELEGRAM_SDK_UNAVAILABLE',
+    });
+  });
+
+  it('maps all 10 Mini App endpoints to Cloudflare Worker REST paths and methods', async () => {
+    const requests: Array<{ method: string; url: string; body?: unknown }> = [];
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
+      requests.push({ method, url, body });
+
+      if (url.endsWith('/api/v1/auth/telegram')) {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            data: {
+              token: 'jwt-all-routes',
+              expires_at: new Date(Date.now() + 3600_000).toISOString(),
+              user: { id: 'u1' },
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+
+      return new Response(JSON.stringify({ ok: true, data: {} }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }) as unknown as typeof fetch;
+
+    const adapter = createHttpAdapter({
+      baseUrl: 'https://goaly-api.example.workers.dev',
+      getInitData: () => 'auth_date=1700000000&hash=abc&user=%7B%22id%22%3A1%7D',
+      fetchImpl,
+    });
+
+    const goalId = '11111111-1111-4111-8111-111111111111';
+    const idempotencyKey = '22222222-2222-4222-8222-222222222222';
+
+    await adapter.call('getProfile', {});
+    await adapter.call('updateSettings', { reminder_enabled: false });
+    await adapter.call('listGoals', { status: 'active', limit: 20 });
+    await adapter.call('createGoal', {
+      title: 'Kitob',
+      description: null,
+      goal_type: 'reading',
+      metric_mode: 'cumulative',
+      metric_direction: 'increase',
+      unit: 'pages',
+      start_value: 0,
+      target_value: 200,
+      start_date: '2026-12-25',
+      deadline_date: '2027-01-25',
+      priority: 'medium',
+      planning_mode: 'rule-based',
+      auto_plan: true,
+    });
+    await adapter.call('getGoal', { goal_id: goalId });
+    await adapter.call('updateGoal', { goal_id: goalId, status: 'paused' });
+    await adapter.call('deleteGoal', { goal_id: goalId });
+    await adapter.call('getTodayTasks', { date: '2026-12-25' });
+    await adapter.call('createCheckIn', {
+      goal_id: goalId,
+      task_id: null,
+      status: 'done',
+      value_delta: 15,
+      recorded_value: null,
+      note: null,
+      occurred_on: '2026-12-25',
+      idempotency_key: idempotencyKey,
+    });
+    await adapter.call('getStats', { range: '7d' });
+
+    expect(requests.map((r) => `${r.method} ${r.url.replace('https://goaly-api.example.workers.dev', '')}`)).toEqual([
+      'POST /api/v1/auth/telegram',
+      'GET /api/v1/profile',
+      'PATCH /api/v1/profile/settings',
+      'GET /api/v1/goals?status=active&limit=20',
+      'POST /api/v1/goals',
+      `GET /api/v1/goals/${goalId}`,
+      `PATCH /api/v1/goals/${goalId}`,
+      `DELETE /api/v1/goals/${goalId}`,
+      'GET /api/v1/tasks/today?date=2026-12-25',
+      `POST /api/v1/goals/${goalId}/check-ins`,
+      'GET /api/v1/stats/overview?range=7d',
+    ]);
+
+    // goal_id should be extracted into path, not duplicated in PATCH/POST body
+    expect(requests[6]?.body).toEqual({ status: 'paused' });
+    expect((requests[9]?.body as Record<string, unknown>)?.goal_id).toBeUndefined();
+  });
+
+  it('returns Uzbek user-facing messages for Worker auth and service errors', () => {
+    const authErr = createEndpointClientError('auth', 'Expired', { code: 'AUTH_EXPIRED' });
+    expect(getUserFacingErrorMessage(authErr, 'Fallback')).toContain('Telegram sessiyasi');
+
+    const svcErr = createEndpointClientError('endpoint', 'Unavailable', { code: 'SERVICE_UNAVAILABLE' });
+    expect(getUserFacingErrorMessage(svcErr, 'Fallback')).toContain('Backend xizmati');
   });
 });

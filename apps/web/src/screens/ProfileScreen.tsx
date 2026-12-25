@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { UserPublic } from '@goaly/shared';
-import type { ApiMode } from '../api/client.js';
+import { isDemoMode, type ApiMode } from '../api/client.js';
 import { getUserFacingErrorMessage } from '../api/errors.js';
 import { api } from '../api/index.js';
 import { BellIcon, PaletteIcon } from '../components/icons.js';
@@ -136,12 +136,12 @@ export function ProfileScreen({
             <h1>{profile.first_name}</h1>
             <p>
               {profile.username ? `@${profile.username} · ` : ''}
-              {mode !== 'telegram' ? 'Demo profil' : 'Telegram orqali ulangan'} · {profile.timezone}
+              {isDemoMode(mode) ? 'Demo profil' : 'Telegram orqali ulangan'} · {profile.timezone}
             </p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {mode !== 'telegram' ? (
+          {isDemoMode(mode) ? (
             <DemoLabel>Demo profil</DemoLabel>
           ) : (
             <Badge tone="success">Telegram ulangan</Badge>

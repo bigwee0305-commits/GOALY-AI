@@ -8,7 +8,8 @@ import { callEndpoint } from './client.js';
 
 export * from './contracts.js';
 export * from './errors.js';
-export { createApiClient, resolveApiMode, type ApiMode } from './client.js';
+export { createApiClient, isDemoMode, resolveApiMode, type ApiMode } from './client.js';
+export { createHttpAdapter } from './http-adapter.js';
 export { createMockAdapter } from './mock-adapter.js';
 export { createTelegramAdapter } from './telegram-adapter.js';
 

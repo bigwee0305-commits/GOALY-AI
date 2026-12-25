@@ -9,6 +9,7 @@ import {
 } from '../api/errors.js';
 import {
   getTelegramWebApp,
+  isTelegramInitDataAvailable,
   isTelegramServerlessAvailable,
   readTelegramRuntimeSnapshot,
   type TelegramRuntimeSnapshot,
@@ -61,9 +62,13 @@ export function createSessionBootstrap({
     const task = (async () => {
       let telegram: TelegramRuntimeSnapshot | undefined;
       try {
-        if (mode === 'telegram') {
+        if (mode === 'telegram' || mode === 'http') {
           const webApp = getWebApp();
-          if (!isTelegramServerlessAvailable(webApp)) {
+          const available =
+            mode === 'telegram'
+              ? isTelegramServerlessAvailable(webApp)
+              : isTelegramInitDataAvailable(webApp);
+          if (!available) {
             if (currentRequestId === requestId) {
               publish({
                 mode,
@@ -79,6 +84,7 @@ export function createSessionBootstrap({
           }
 
           webApp?.ready?.();
+          webApp?.expand?.();
           telegram = readTelegramRuntimeSnapshot(webApp);
         }
 

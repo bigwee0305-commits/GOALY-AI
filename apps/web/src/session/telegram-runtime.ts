@@ -2,7 +2,9 @@ import type { TelegramServerlessSurface } from '../api/telegram-adapter.js';
 
 export interface TelegramWebAppSurface {
   Serverless?: TelegramServerlessSurface;
+  initData?: string;
   ready?: () => void;
+  expand?: () => void;
   colorScheme?: unknown;
   themeParams?: Record<string, unknown>;
   viewportHeight?: unknown;
@@ -75,4 +77,10 @@ export function isTelegramServerlessAvailable(
   webApp: TelegramWebAppSurface | undefined,
 ): boolean {
   return typeof webApp?.Serverless?.call === 'function';
+}
+
+export function isTelegramInitDataAvailable(
+  webApp: TelegramWebAppSurface | undefined,
+): boolean {
+  return typeof webApp?.initData === 'string' && webApp.initData.trim().length > 0;
 }

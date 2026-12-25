@@ -9,7 +9,7 @@ import {
   type TodayTaskItem,
   type TodayTasksResponse,
 } from '@goaly/shared';
-import type { ApiMode } from '../api/client.js';
+import { isDemoMode, type ApiMode } from '../api/client.js';
 import { getUserFacingErrorMessage } from '../api/errors.js';
 import { api } from '../api/index.js';
 import {
@@ -339,7 +339,7 @@ export function TasksScreen({ mode }: { mode: ApiMode }) {
             Bugungi qadamlaringizni bajaring va progressni qayd eting.
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            {mode !== 'telegram' ? (
+            {isDemoMode(mode) ? (
               <DemoLabel>Demo rejimi — qaydlar jonli yangilanadi</DemoLabel>
             ) : (
               <Badge tone="neutral">Vaqt mintaqasi: {todayTasks?.timezone ?? '—'}</Badge>
