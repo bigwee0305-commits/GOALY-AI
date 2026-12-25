@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createApiClient, resolveApiMode } from './client.js';
 import { createMockAdapter } from './mock-adapter.js';
 import { createTelegramAdapter, type TelegramEndpointErrorShape } from './telegram-adapter.js';
@@ -206,13 +206,24 @@ describe('adapter selection', () => {
     expect(resolveApiMode({ isProduction: false })).toBe('mock');
     expect(resolveApiMode({ isProduction: true })).toBe('telegram');
     expect(resolveApiMode({ mode: 'mock', isProduction: false })).toBe('mock');
+    expect(resolveApiMode({ mode: 'demo', isProduction: false })).toBe('demo');
     expect(resolveApiMode({ mode: 'telegram', isProduction: false })).toBe('telegram');
+    expect(resolveApiMode({ mode: 'demo', isProduction: true })).toBe('demo');
   });
 
-  it('rejects mock mode in production and does not fall back from Telegram', async () => {
+  it('keeps the default production mode on Telegram and rejects implicit local mock in production', () => {
     expect(() => resolveApiMode({ mode: 'mock', isProduction: true })).toThrow(
-      'Production builds must use VITE_GOALY_API_MODE=telegram.',
+      'Production builds cannot use VITE_GOALY_API_MODE=mock.',
     );
+  });
+
+  it('isolates explicit demo mode from Telegram and does not fall back from Telegram', async () => {
+    const getTelegramServerless = vi.fn(() => undefined);
+    const demoClient = createApiClient({ mode: 'demo', getTelegramServerless });
+    await expect(demoClient.call('getProfile', {})).resolves.toMatchObject({
+      user: { first_name: 'Demo User' },
+    });
+    expect(getTelegramServerless).not.toHaveBeenCalled();
 
     const client = createApiClient({ mode: 'telegram', getTelegramServerless: () => undefined });
     await expect(client.call('getProfile', {})).rejects.toMatchObject({

@@ -15,7 +15,7 @@ const DEMO_SUMMARIES = [
 ];
 
 export function HomeScreen({ firstName, mode, onNavigate }: HomeScreenProps) {
-  const isDemo = mode === 'mock';
+  const isDemo = mode !== 'telegram';
 
   return (
     <>

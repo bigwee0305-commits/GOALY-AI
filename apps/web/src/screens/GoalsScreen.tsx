@@ -259,7 +259,7 @@ export function GoalsScreen({ mode }: { mode: ApiMode }) {
     <>
       <PageHeading eyebrow="Rejalaringiz" title="Maqsadlar" description="Maqsadlaringizni yarating, kuzating va kerak bo‘lsa yangilang." />
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        {mode === 'mock' ? <DemoLabel>Demo rejimi — o‘zgarishlar faqat shu sahifa xotirasida</DemoLabel> : <span className="text-xs text-slate-500">Ma’lumotlar Telegram sessiyangiz orqali yuklanadi.</span>}
+        {mode !== 'telegram' ? <DemoLabel>Demo rejimi — sintetik ma’lumot, o‘zgarishlar faqat xotirada</DemoLabel> : <span className="text-xs text-slate-500">Ma’lumotlar Telegram sessiyangiz orqali yuklanadi.</span>}
         <button className="min-h-11 rounded-xl bg-emerald-400 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300" onClick={() => { setFormMode('create'); setSuccess(''); }} type="button">+ Yangi maqsad</button>
       </div>
       {success && <p className="mb-4 rounded-xl border border-emerald-900 bg-emerald-950/40 px-4 py-3 text-sm text-emerald-200" role="status">{success}</p>}

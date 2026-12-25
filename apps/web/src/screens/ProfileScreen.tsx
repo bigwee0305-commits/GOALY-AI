@@ -82,9 +82,9 @@ export function ProfileScreen({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-5">
           <div className="flex items-center gap-4">
             <span aria-hidden="true" className="grid size-12 place-items-center rounded-2xl bg-emerald-400/10 text-lg font-semibold text-emerald-300">{profile.first_name.trim().charAt(0).toLocaleUpperCase('uz') || 'G'}</span>
-            <div><h2 className="font-semibold text-white">{profile.first_name}</h2><p className="mt-1 text-xs text-slate-500">{mode === 'mock' ? 'Namuna profil' : 'Telegram orqali ulangan profil'}</p></div>
+            <div><h2 className="font-semibold text-white">{profile.first_name}</h2><p className="mt-1 text-xs text-slate-500">{mode !== 'telegram' ? 'Sintetik namuna profil' : 'Telegram orqali ulangan profil'}</p></div>
           </div>
-          {mode === 'mock' && <DemoLabel>Demo profil</DemoLabel>}
+          {mode !== 'telegram' && <DemoLabel>Demo profil · haqiqiy akkauntga ulanmagan</DemoLabel>}
         </div>
         <dl className="pt-2">
           <ProfileField label="Ism" value={profile.first_name} />
@@ -95,7 +95,7 @@ export function ProfileScreen({
       <SurfaceCard className="mt-4 max-w-2xl">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h2 className="text-base font-semibold text-white">Afzalliklar va eslatmalar</h2><p className="mt-1 text-sm text-slate-400">Saqlangan qiymatlarni o‘zgartiring.</p></div>
-          {mode === 'mock' && <DemoLabel>Demo sozlamalar</DemoLabel>}
+          {mode !== 'telegram' && <DemoLabel>Demo sozlamalar · faqat xotirada</DemoLabel>}
         </div>
         <form className="mt-5 space-y-5" onSubmit={(event) => void submit(event)}>
           <div className="grid gap-4 sm:grid-cols-2">

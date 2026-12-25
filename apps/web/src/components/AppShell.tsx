@@ -66,9 +66,9 @@ export function AppShell({ screen, onNavigate, firstName, mode, children }: AppS
             </div>
           </div>
           <div className="flex items-center gap-2 sm:gap-3">
-            {mode === 'mock' && (
+            {mode !== 'telegram' && (
               <span className="rounded-full border border-amber-700/70 bg-amber-950/60 px-2.5 py-1 text-[11px] font-medium text-amber-200 sm:px-3 sm:text-xs">
-                Demo rejimi
+                Demo rejimi · sintetik ma’lumot
               </span>
             )}
             <span aria-hidden="true" className="grid size-9 place-items-center rounded-full border border-slate-700 bg-slate-900 text-sm font-semibold text-emerald-300">

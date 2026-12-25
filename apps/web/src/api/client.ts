@@ -2,7 +2,7 @@ import type { EndpointInput, EndpointName, EndpointResult, EndpointTransport } f
 import { createMockAdapter, type MockAdapterOptions } from './mock-adapter.js';
 import { createTelegramAdapter, type TelegramServerlessSurface } from './telegram-adapter.js';
 
-export type ApiMode = 'mock' | 'telegram';
+export type ApiMode = 'mock' | 'demo' | 'telegram';
 
 export interface ApiEnvironment {
   mode?: string;
@@ -13,11 +13,11 @@ export function resolveApiMode(environment: ApiEnvironment): ApiMode {
   const configuredMode = environment.mode;
   const mode = configuredMode ?? (environment.isProduction ? 'telegram' : 'mock');
 
-  if (mode !== 'mock' && mode !== 'telegram') {
-    throw new Error(`Invalid VITE_GOALY_API_MODE "${mode}". Expected "mock" or "telegram".`);
+  if (mode !== 'mock' && mode !== 'demo' && mode !== 'telegram') {
+    throw new Error(`Invalid VITE_GOALY_API_MODE "${mode}". Expected "mock", "demo", or "telegram".`);
   }
-  if (environment.isProduction && mode !== 'telegram') {
-    throw new Error('Production builds must use VITE_GOALY_API_MODE=telegram.');
+  if (environment.isProduction && mode === 'mock') {
+    throw new Error('Production builds cannot use VITE_GOALY_API_MODE=mock. Use explicit demo mode or Telegram mode.');
   }
   return mode;
 }
@@ -29,7 +29,7 @@ export interface CreateApiClientOptions {
 }
 
 export function createApiClient(options: CreateApiClientOptions): EndpointTransport {
-  if (options.mode === 'mock') return createMockAdapter(options.mock);
+  if (options.mode === 'mock' || options.mode === 'demo') return createMockAdapter(options.mock);
   return createTelegramAdapter(options.getTelegramServerless);
 }
 

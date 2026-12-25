@@ -8,17 +8,22 @@ The current typed read calls are `getProfile`, `listGoals`, `getTodayTasks`, and
 
 ## Adapter selection
 
-Set `VITE_GOALY_API_MODE` to `mock` or `telegram`.
+`VITE_GOALY_API_MODE` accepts `mock`, `demo`, or `telegram`.
 
 - Vite development defaults to `mock`.
-- Production builds default to `telegram` and reject `mock` mode.
+- Production builds default to `telegram`. They reject `mock`; the separately named `demo` mode must be explicitly configured.
+- `demo` and `mock` both select the in-memory mock adapter. `demo` exists for an explicitly configured public synthetic-data build.
 - `telegram` mode fails with a platform error when the Telegram Serverless SDK is unavailable. It never falls back to mock data.
 
 No secrets or authentication values belong in Vite environment variables.
 
 ## Local mock mode
 
-Set `VITE_GOALY_API_MODE=mock` in a local Vite environment file (for example `.env.local`), then start the normal web dev server with `npm run dev:web`. The checked-in `.env.example` documents that setting. The mock adapter makes no network requests and returns clearly synthetic profile, goals, today-task, and stats data. Its optional `failEndpoint` setting can simulate a predictable endpoint error in tests.
+Set `VITE_GOALY_API_MODE=mock` in a local Vite environment file (for example `.env.local`), then start the normal web dev server with `npm run dev:web`. The mock adapter makes no network requests and returns clearly synthetic profile, goals, today-task, and stats data. Its optional `failEndpoint` setting can simulate a predictable endpoint error in tests.
+
+## Explicit public demo mode
+
+For a separate public demo deployment, set the build-time variable `VITE_GOALY_API_MODE=demo` explicitly in that deployment's frontend build environment. Production builds with no mode still select Telegram; demo is never the production default. The demo mode directly constructs the existing mock adapter and does not inspect Telegram SDK identity or call the Telegram adapter. The UI labels demo content as synthetic, and mock changes are in-memory only. Keep demo deployment configuration separate from the Telegram production deployment. This is a frontend-only demo and does not verify cloud integration.
 
 ## Production Telegram mode
 

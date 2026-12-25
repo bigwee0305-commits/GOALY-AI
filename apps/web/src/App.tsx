@@ -17,7 +17,7 @@ function SessionStatusPanel({
   retry,
 }: {
   status: 'loading' | 'unavailable' | 'error';
-  mode: 'mock' | 'telegram';
+  mode: 'mock' | 'demo' | 'telegram';
   message?: string;
   retry: () => Promise<void>;
 }) {
@@ -37,7 +37,7 @@ function SessionStatusPanel({
             <h1 className="mt-1 text-xl font-semibold text-white">{APP_NAME}</h1>
           </div>
         </div>
-        {mode === 'mock' && <p className="mt-4 text-xs text-amber-200">Rivojlantirish rejimi: demo muhit.</p>}
+        {mode !== 'telegram' && <p className="mt-4 text-xs text-amber-200">Demo ma’lumotlar: sintetik namuna, Telegram akkauntingizga ulanmagan.</p>}
         <div className="mt-5" role={status === 'loading' ? 'status' : 'alert'}>
           <h2 className="text-base font-semibold text-slate-100">{title}</h2>
           <p className="mt-2 text-sm leading-6 text-slate-400">

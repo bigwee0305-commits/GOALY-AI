@@ -10,6 +10,7 @@ import {
   type TodayTasksResponse,
 } from '@goaly/shared';
 import { api } from '../api/index.js';
+import type { ApiMode } from '../api/client.js';
 import { getUserFacingErrorMessage } from '../api/errors.js';
 import { DemoLabel, PageHeading, SurfaceCard } from '../components/ui.js';
 import { createRequestSequence, createSubmissionGuard } from './goals-model.js';
@@ -122,7 +123,7 @@ function CheckInForm({
   );
 }
 
-export function TasksScreen({ mode }: { mode: 'mock' | 'telegram' }) {
+export function TasksScreen({ mode }: { mode: ApiMode }) {
   const [todayTasks, setTodayTasks] = useState<TodayTasksResponse | null>(null);
   const [goals, setGoals] = useState<GoalSummary[]>([]);
   const [recentCheckIns, setRecentCheckIns] = useState<CheckIn[]>([]);
@@ -198,7 +199,7 @@ export function TasksScreen({ mode }: { mode: 'mock' | 'telegram' }) {
     <>
       <PageHeading eyebrow="Bugungi reja" title="Vazifalar" description="Bugungi qadamlaringizni bajaring va progressni qayd eting." />
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        {mode === 'mock' ? <DemoLabel>Demo rejimi — qaydlar faqat xotirada</DemoLabel> : <span className="text-xs text-slate-500">Vaqt mintaqasi: {todayTasks?.timezone ?? '—'}</span>}
+        {mode !== 'telegram' ? <DemoLabel>Demo rejimi — sintetik ma’lumot, qaydlar faqat xotirada</DemoLabel> : <span className="text-xs text-slate-500">Vaqt mintaqasi: {todayTasks?.timezone ?? '—'}</span>}
         <button className="min-h-11 rounded-xl bg-emerald-400 px-4 text-sm font-semibold text-slate-950 hover:bg-emerald-300" disabled={!goals.length} onClick={() => openCheckIn(undefined, 'done')} type="button">+ Progress qaydi</button>
       </div>
       {success && <p className="mb-4 rounded-xl border border-emerald-900 bg-emerald-950/40 px-4 py-3 text-sm text-emerald-200" role="status">{success}</p>}

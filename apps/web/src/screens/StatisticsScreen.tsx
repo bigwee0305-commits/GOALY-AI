@@ -116,7 +116,7 @@ export function StatisticsScreen({ mode }: { mode: ApiMode }) {
     <>
       <PageHeading eyebrow="Natijalar" title="Statistika" description="Maqsadlaringiz va progress qaydlaringiz bo‘yicha umumiy ko‘rinish." />
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        {mode === 'mock' && <DemoLabel>Demo rejimi — sintetik statistika</DemoLabel>}
+        {mode !== 'telegram' && <DemoLabel>Demo rejimi — sintetik statistika</DemoLabel>}
         <div aria-label="Statistika davri" className="inline-flex rounded-xl border border-slate-800 bg-slate-900 p-1" role="group">
           {STATISTICS_PERIODS.map((period) => <button aria-pressed={range === period.value} className={`min-h-9 rounded-lg px-3 text-xs font-medium sm:text-sm ${range === period.value ? 'bg-emerald-400 text-slate-950' : 'text-slate-300 hover:bg-slate-800'}`} key={period.value} onClick={() => setRange(period.value)} type="button">{period.label}</button>)}
         </div>
