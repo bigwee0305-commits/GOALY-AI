@@ -2242,3 +2242,464 @@
   background: var(--goaly-violet-main);
   color: #ffffff;
 }
+
+/* ---------- 18. DEEP STATISTICS, HEATMAP, ERROR DIAGNOSTICS & ACHIEVEMENTS ---------- */
+
+.goaly-stats-hero {
+  border-radius: 28px;
+  padding: 22px;
+  background: var(--goaly-surface);
+  border: 1px solid var(--goaly-border-subtle);
+  box-shadow: var(--goaly-shadow-sm);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+
+@media (min-width: 640px) {
+  .goaly-stats-hero {
+    flex-direction: row;
+    align-items: center;
+    gap: 24px;
+  }
+}
+
+.goaly-stats-gauge-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.goaly-stats-gauge-arc {
+  transition: stroke-dashoffset 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.goaly-stats-gauge-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.goaly-stats-gauge-center strong {
+  font-family: var(--goaly-font-display);
+  font-size: 36px;
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--goaly-text);
+}
+
+.goaly-stats-gauge-center span {
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--goaly-muted);
+}
+
+.goaly-rank-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  font-family: var(--goaly-font-display);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.goaly-rank-pill.legend {
+  background: var(--goaly-apricot);
+  color: var(--goaly-apricot-text);
+}
+
+.goaly-rank-pill.pro {
+  background: var(--goaly-mint);
+  color: var(--goaly-mint-text);
+}
+
+.goaly-rank-pill.strong {
+  background: var(--goaly-lilac);
+  color: var(--goaly-violet-main);
+}
+
+.goaly-rank-pill.rising,
+.goaly-rank-pill.starter {
+  background: var(--goaly-sky);
+  color: var(--goaly-text);
+}
+
+.goaly-trend-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  font-family: var(--goaly-font-display);
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.goaly-trend-pill.up {
+  background: var(--goaly-mint);
+  color: #0f5c39;
+}
+
+[data-theme='dark'] .goaly-trend-pill.up {
+  color: #8df5c3;
+}
+
+.goaly-trend-pill.down {
+  background: var(--goaly-danger-soft);
+  color: var(--goaly-danger-text);
+}
+
+.goaly-pillar-box {
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: var(--goaly-bg-secondary);
+}
+
+/* Error & Drop-Off Diagnostics Card */
+.goaly-diag-card {
+  border-radius: 28px;
+  padding: 20px;
+  background: var(--goaly-surface);
+  border: 2px solid var(--goaly-warning-border);
+  box-shadow: var(--goaly-shadow-sm);
+}
+
+.goaly-diag-eyebrow {
+  display: block;
+  font-family: var(--goaly-font-display);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--goaly-coral);
+}
+
+.goaly-diag-metric {
+  border-radius: 20px;
+  padding: 13px 14px;
+  background: var(--goaly-bg-secondary);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.goaly-diag-metric-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--goaly-muted);
+}
+
+.goaly-diag-metric-val {
+  font-family: var(--goaly-font-display);
+  font-size: 22px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--goaly-text);
+  line-height: 1.15;
+}
+
+.goaly-diag-metric-val.danger {
+  color: var(--goaly-danger-solid);
+}
+
+.goaly-diag-metric-val.warn {
+  color: var(--goaly-coral);
+}
+
+.goaly-diag-metric-val.info {
+  color: var(--goaly-violet-main);
+}
+
+.goaly-diag-metric-sub {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--goaly-muted);
+}
+
+.goaly-diag-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.goaly-diag-compare-item {
+  border-radius: 20px;
+  padding: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.goaly-diag-compare-item.weak {
+  background: var(--goaly-danger-soft);
+  color: var(--goaly-danger-text);
+}
+
+.goaly-diag-compare-item.strong {
+  background: var(--goaly-mint);
+  color: var(--goaly-mint-text);
+}
+
+.goaly-diag-compare-item span {
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.8;
+}
+
+.goaly-diag-compare-item strong {
+  font-family: var(--goaly-font-display);
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.goaly-diag-compare-item small {
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.82;
+}
+
+.goaly-diag-potential {
+  border-radius: 20px;
+  padding: 14px 16px;
+  background: var(--goaly-apricot);
+  color: var(--goaly-apricot-text);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+
+.goaly-diag-potential-title {
+  font-family: var(--goaly-font-display);
+  font-size: 12px;
+  font-weight: 800;
+  opacity: 0.8;
+}
+
+.goaly-diag-potential p {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.goaly-risk-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 18px;
+  background: var(--goaly-bg-secondary);
+  border-left: 4px solid var(--goaly-coral);
+}
+
+.goaly-risk-row.high {
+  border-left-color: var(--goaly-danger-solid);
+}
+
+.goaly-diag-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: 16px;
+  background: var(--goaly-bg-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--goaly-text);
+}
+
+.goaly-diag-tip-num {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  background: var(--goaly-violet-main);
+  color: #ffffff;
+  font-family: var(--goaly-font-display);
+  font-size: 11px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+}
+
+/* Weekday Vertical Bars */
+.goaly-wd-bar-track {
+  width: 100%;
+  max-width: 28px;
+  height: 64px;
+  border-radius: 10px;
+  background: var(--goaly-progress-track);
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+
+.goaly-wd-bar-fill {
+  width: 100%;
+  border-radius: 10px;
+  background: var(--goaly-violet-main);
+  transition: height 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.goaly-wd-bar-fill.best {
+  background: var(--goaly-green);
+}
+
+.goaly-wd-bar-fill.worst {
+  background: var(--goaly-coral);
+}
+
+/* Interactive Activity Heatmap */
+.goaly-heatmap-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+@media (min-width: 520px) {
+  .goaly-heatmap-grid {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+  }
+}
+
+.goaly-heat-cell {
+  aspect-ratio: 1;
+  border-radius: 10px;
+  border: 2px solid transparent;
+  display: grid;
+  place-items: center;
+  font-family: var(--goaly-font-display);
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.14s ease;
+}
+
+.goaly-heat-cell:hover {
+  transform: scale(1.08);
+}
+
+.goaly-heat-cell.selected {
+  border-color: var(--goaly-text);
+  transform: scale(1.06);
+}
+
+.goaly-heat-cell.l0,
+.goaly-heat-legend.l0 {
+  background: var(--goaly-progress-track);
+  color: var(--goaly-muted);
+}
+
+.goaly-heat-cell.l1,
+.goaly-heat-legend.l1 {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.goaly-heat-cell.l2,
+.goaly-heat-legend.l2 {
+  background: #a9e8c4;
+  color: #064e3b;
+}
+
+.goaly-heat-cell.l3,
+.goaly-heat-legend.l3 {
+  background: #9f89ff;
+  color: #ffffff;
+}
+
+.goaly-heat-cell.l4,
+.goaly-heat-legend.l4 {
+  background: #5b3fe0;
+  color: #ffffff;
+}
+
+[data-theme='dark'] .goaly-heat-cell.l1,
+[data-theme='dark'] .goaly-heat-legend.l1 {
+  background: #173d33;
+  color: #8df5c3;
+}
+
+[data-theme='dark'] .goaly-heat-cell.l2,
+[data-theme='dark'] .goaly-heat-legend.l2 {
+  background: #1c6b53;
+  color: #d7fbe7;
+}
+
+.goaly-heat-cell.only-skipped {
+  background: var(--goaly-apricot);
+  color: var(--goaly-apricot-text);
+}
+
+.goaly-heat-legend {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+}
+
+.goaly-heat-inspector {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 15px;
+  border-radius: 18px;
+  background: var(--goaly-bg-secondary);
+}
+
+/* Goal Leaderboard Row */
+.goaly-leader-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 20px;
+  background: var(--goaly-bg-secondary);
+}
+
+/* Unlockable Achievement Cards */
+.goaly-achieve-card {
+  border-radius: 22px;
+  padding: 14px;
+  transition: transform 0.14s ease;
+}
+
+.goaly-achieve-card.unlocked {
+  background: var(--goaly-mint);
+  color: var(--goaly-mint-text);
+}
+
+.goaly-achieve-card.locked {
+  background: var(--goaly-bg-secondary);
+  color: var(--goaly-muted);
+  opacity: 0.78;
+}
+
+.goaly-achieve-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.75);
+  color: #0f5c39;
+}
+
+.goaly-achieve-card.locked .goaly-achieve-dot {
+  background: var(--goaly-progress-track);
+  color: var(--goaly-muted);
+}
