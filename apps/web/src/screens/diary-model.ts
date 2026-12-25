@@ -1,6 +1,7 @@
 import type { DiaryEntry, DiaryMood, DiaryPaperStyle, UserGender } from '@goaly/shared';
 
 export type DiaryThemeVariant = 'female' | 'male' | 'neutral';
+export type DiaryFontSize = 'sm' | 'md' | 'lg';
 
 export interface DiaryMoodOption {
   id: DiaryMood;
@@ -13,10 +14,12 @@ export interface DiaryThemeConfig {
   variant: DiaryThemeVariant;
   editionBadge: string;
   subtitle: string;
+  gratitudeEmoji: string;
   gratitudeLabel: string;
   gratitudePlaceholder: string;
   titlePlaceholder: string;
   contentPlaceholder: string;
+  signaturePrefix: string;
   moods: readonly DiaryMoodOption[];
   prompts: readonly string[];
   tags: readonly string[];
@@ -35,6 +38,21 @@ const UZ_MONTHS_GENITIVE = [
   'oktabr',
   'noyabr',
   'dekabr',
+] as const;
+
+const UZ_MONTHS_SHORT = [
+  'yan',
+  'fev',
+  'mar',
+  'apr',
+  'may',
+  'iyn',
+  'iyl',
+  'avg',
+  'sen',
+  'okt',
+  'noy',
+  'dek',
 ] as const;
 
 const UZ_WEEKDAYS = [
@@ -60,13 +78,15 @@ export const PAPER_STYLE_OPTIONS: ReadonlyArray<{
 
 const FEMALE_THEME: DiaryThemeConfig = {
   variant: 'female',
-  editionBadge: 'Baxmal & Gulli nashr',
-  subtitle: 'Qalb kechinmalari, iliq xotiralar va shukronalik sahifalari',
+  editionBadge: 'Baxmal nashr',
+  subtitle: 'Qalb kechinmalari va iliq xotiralar',
+  gratitudeEmoji: '🌷',
   gratitudeLabel: 'Bugun qalbimni iliq qilgan lahza',
   gratitudePlaceholder: 'Masalan: onamning iliq so‘zlari va kechki xushbo‘y choy...',
   titlePlaceholder: 'Bugungi sahifa sarlavhasi...',
   contentPlaceholder:
-    'Aziz kundaligim, bugun meni eng ko‘p ta’sirlantirgan voqea va his-tuyg‘ularim haqida yozmoqchiman...',
+    'Aziz kundaligim, bugun qalbimdan o‘tgan hislar va xotiralarimni shu yerga yozib qoldiraman...',
+  signaturePrefix: 'Samimiyat bilan,',
   moods: [
     { id: 'great', emoji: '✨', label: 'A’lo', dotColor: '#e45a8d' },
     { id: 'happy', emoji: '🌸', label: 'Baxtli', dotColor: '#f59e0b' },
@@ -79,20 +99,24 @@ const FEMALE_THEME: DiaryThemeConfig = {
     'Bugun meni tabassum qildirgan eng shirin lahza:',
     'O‘zim uchun bugun qilgan eng yaxshi g‘amxo‘rlik:',
     'Hozir qalbimda qanday orzular va hislar bor?',
-    'Bugun kimga va nima uchun minnatdorman?',
+    'Bugun kimga va nima uchun chin dildan rahmat aytaman?',
+    'Ertangi kunim yanada chiroyli o‘tishi uchun nima qilmoqchiman?',
+    'Bugun o‘zim haqimda qanday yangi narsani his qildim?',
   ],
   tags: ['Oila', 'Ilhom', 'Orzu', 'O‘qish', 'Do‘stlar', 'Sayohat', 'Sog‘liq', 'Ibodat', 'Go‘zallik'],
 };
 
 const MALE_THEME: DiaryThemeConfig = {
   variant: 'male',
-  editionBadge: 'Klassik charm nashr',
-  subtitle: 'Fikrlar, kunlik xulosalar va shaxsiy o‘sish qaydnomasi',
+  editionBadge: 'Klassik charm',
+  subtitle: 'Fikrlar, kunlik xulosalar va shaxsiy qaydlar',
+  gratitudeEmoji: '🏆',
   gratitudeLabel: 'Bugungi asosiy g‘alaba va xulosa',
-  gratitudePlaceholder: 'Masalan: qiyin vazifani oxirigacha yetkazdim va 5 km yugurdim...',
-  titlePlaceholder: 'Kun sarlavhasi yoki asosiy mavzu...',
+  gratitudePlaceholder: 'Masalan: muhim vazifani oxirigacha yetkazdim va kechki mashg‘ulot qildim...',
+  titlePlaceholder: 'Kun sarlavhasi...',
   contentPlaceholder:
-    'Bugungi kun qanday o‘tdi? Qaysi qaror to‘g‘ri bo‘ldi va ertaga nimani yaxshilash kerak...',
+    'Bugungi kun qanday o‘tdi? Qaysi qaror to‘g‘ri bo‘ldi va ertaga nimani kuchaytirish kerak...',
+  signaturePrefix: 'Qayd etildi —',
   moods: [
     { id: 'great', emoji: '🔥', label: 'Zo‘r', dotColor: '#d97706' },
     { id: 'happy', emoji: '💪', label: 'Mamnun', dotColor: '#16a34a' },
@@ -103,21 +127,25 @@ const MALE_THEME: DiaryThemeConfig = {
   ],
   prompts: [
     'Bugungi eng muhim g‘alabam va olgan darsim:',
-    'Ertaga birinchi navbatda hal qiladigan 3 ta ishim:',
-    'Bugun meni o‘ylantirgan fikr va qarorim:',
+    'Ertaga birinchi navbatda hal qiladigan asosiy ishim:',
+    'Bugun meni o‘ylantirgan fikr va qabul qilgan qarorim:',
     'Shukur qiladigan asosiy ne’matlarim:',
+    'Qaysi odat bugun menga eng ko‘p kuch berdi?',
+    'Bir yildan keyingi o‘zimga bugundan qisqa eslatma:',
   ],
   tags: ['Ish', 'G‘oya', 'Sport', 'Oila', 'O‘qish', 'Moliya', 'Sog‘liq', 'Ibodat', 'Do‘stlar'],
 };
 
 const NEUTRAL_THEME: DiaryThemeConfig = {
   variant: 'neutral',
-  editionBadge: 'GOALY shaxsiy nashr',
-  subtitle: 'Har kungi fikrlar, xotiralar va samimiy qaydlar',
+  editionBadge: 'Shaxsiy kundalik',
+  subtitle: 'Har kungi fikrlar va samimiy xotiralar',
+  gratitudeEmoji: '✨',
   gratitudeLabel: 'Bugungi eng yaxshi lahza va shukronalik',
   gratitudePlaceholder: 'Bugun nimadan minnatdor bo‘ldingiz?',
   titlePlaceholder: 'Bugungi sahifa sarlavhasi...',
   contentPlaceholder: 'Bugungi kuningiz qanday o‘tdi? Fikr va xotiralaringizni erkin yozing...',
+  signaturePrefix: '—',
   moods: [
     { id: 'great', emoji: '✨', label: 'A’lo', dotColor: '#7c3aed' },
     { id: 'happy', emoji: '😊', label: 'Baxtli', dotColor: '#16a34a' },
@@ -178,16 +206,19 @@ export function shiftIsoDate(isoDate: string, deltaDays: number): string {
 export function formatDiaryFullDate(isoDate: string): {
   dayNumber: string;
   monthYear: string;
+  shortMonth: string;
   weekday: string;
   fullLine: string;
 } {
   const [y, m, d] = isoDate.split('-').map(Number);
   const dt = new Date(Date.UTC(y!, m! - 1, d!));
   const monthName = UZ_MONTHS_GENITIVE[(m! - 1) % 12] ?? '';
+  const shortMonth = UZ_MONTHS_SHORT[(m! - 1) % 12] ?? '';
   const weekday = UZ_WEEKDAYS[dt.getUTCDay()] ?? '';
   return {
     dayNumber: String(d!),
     monthYear: `${monthName}, ${y}`,
+    shortMonth,
     weekday,
     fullLine: `${d}-${monthName}, ${y} · ${weekday}`,
   };
