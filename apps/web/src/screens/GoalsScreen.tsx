@@ -5,6 +5,7 @@ import {
   type CreateGoalInput,
   type CreateGoalResponse,
   type GoalDetailResponse,
+  type GoalHorizon,
   type GoalPriority,
   type GoalStatus,
   type GoalSummary,
@@ -17,8 +18,17 @@ import {
 import { isDemoMode, type ApiMode } from '../api/client.js';
 import { getUserFacingErrorMessage } from '../api/errors.js';
 import { api } from '../api/index.js';
+import {
+  computeDateRangeForMonths,
+  GOAL_HORIZON_LIST,
+  inferGoalHorizon,
+  PLAN_CATALOG,
+  UZBEK_MONTHS_SHORT,
+} from '../catalog/plan-catalog.js';
 import { AiGoalInterviewSheet } from '../components/AiGoalInterviewSheet.js';
+import { GoalVisualWidget } from '../components/GoalVisualWidget.js';
 import { CheckCircleIcon, GoalCategoryIcon, PlusIcon, SparklesIcon, TargetIcon } from '../components/icons.js';
+import { PlanCatalogSheet } from '../components/PlanCatalogSheet.js';
 import { useTelegramBackButton, useToast } from '../components/Toast.js';
 import {
   Badge,
@@ -37,6 +47,7 @@ import {
 import { hapticImpact, hapticNotification, hapticSelection } from '../session/telegram-runtime.js';
 import { createRequestSequence, createSubmissionGuard, isGoalListEmpty } from './goals-model.js';
 import {
+  createIdempotencyKey,
   formatCompactDeadline,
   formatDaysRemaining,
   formatMetricValue,
@@ -243,11 +254,31 @@ function GoalForm({
   const [startValue, setStartValue] = useState(String(initial?.start_value ?? 0));
   const [target, setTarget] = useState(String(initial?.target_value ?? 300));
   const [priority, setPriority] = useState<GoalPriority>(initial?.priority ?? 'medium');
+  const [horizon, setHorizon] = useState<GoalHorizon>(
+    initial?.planning_config?.horizon ?? 'monthly',
+  );
+  const [selectedMonths, setSelectedMonths] = useState<number[]>(
+    initial?.planning_config?.selected_months ?? [new Date().getMonth() + 1],
+  );
   const [deadline, setDeadline] = useState(initial?.deadline_date ?? nextMonth());
   const [status, setStatus] = useState<GoalStatus>(initial?.status ?? 'active');
   const [autoPlan, setAutoPlan] = useState(true);
   const [activeTemplateId, setActiveTemplateId] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState('');
+
+  function toggleFormMonth(monthNum: number) {
+    hapticSelection();
+    setSelectedMonths((current) => {
+      const next = current.includes(monthNum)
+        ? current.length > 1
+          ? current.filter((m) => m !== monthNum)
+          : current
+        : [...current, monthNum].sort((a, b) => a - b);
+      const range = computeDateRangeForMonths(next);
+      setDeadline(range.deadlineDate);
+      return next;
+    });
+  }
 
   function selectType(nextType: GoalType) {
     hapticSelection();
@@ -313,6 +344,7 @@ function GoalForm({
 
     const effectiveStart = metricMode === 'habit' ? 0 : Number(startValue);
     const effectiveDirection: MetricDirection = metricMode === 'habit' ? 'increase' : direction;
+    const monthRange = horizon === 'monthly' ? computeDateRangeForMonths(selectedMonths) : null;
     const parsed = createGoalSchema.safeParse({
       title,
       description: description || null,
@@ -322,11 +354,15 @@ function GoalForm({
       unit: unit.trim() || 'birlik',
       start_value: effectiveStart,
       target_value: Number(target),
-      start_date: today(),
+      start_date: monthRange?.startDate ?? today(),
       deadline_date: deadline,
       priority,
       planning_mode: 'rule-based',
       auto_plan: autoPlan,
+      planning_config: {
+        horizon,
+        ...(horizon === 'monthly' ? { selected_months: selectedMonths } : {}),
+      },
     });
     if (!parsed.success) {
       hapticNotification('error');
@@ -359,6 +395,59 @@ function GoalForm({
               ))}
             </div>
           </div>
+
+          <div>
+            <p className="mb-2 text-xs font-bold tracking-wide text-[var(--goaly-muted)] uppercase">
+              Reja darajasi
+            </p>
+            <div className="goaly-chips-row">
+              {GOAL_HORIZON_LIST.map((h) => (
+                <button
+                  aria-pressed={horizon === h.id}
+                  className={`goaly-chip-btn ${horizon === h.id ? 'active' : ''}`}
+                  key={h.id}
+                  onClick={() => {
+                    hapticSelection();
+                    setHorizon(h.id);
+                    if (h.id === 'monthly') {
+                      const range = computeDateRangeForMonths(selectedMonths);
+                      setDeadline(range.deadlineDate);
+                    } else {
+                      setDeadline(daysFromToday(h.defaultDays));
+                    }
+                  }}
+                  type="button"
+                >
+                  {h.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {horizon === 'monthly' && (
+            <div className="rounded-3xl bg-[var(--goaly-bg-secondary)] p-4">
+              <p className="mb-2 text-xs font-bold text-[var(--goaly-text)]">
+                Oylarni tanlang ({selectedMonths.length} ta oy)
+              </p>
+              <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
+                {UZBEK_MONTHS_SHORT.map((label, idx) => {
+                  const m = idx + 1;
+                  const active = selectedMonths.includes(m);
+                  return (
+                    <button
+                      aria-pressed={active}
+                      className={`goaly-month-pill ${active ? 'active' : ''}`}
+                      key={label}
+                      onClick={() => toggleFormMonth(m)}
+                      type="button"
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           <div>
             <p className="mb-2 text-sm font-medium text-[var(--goaly-text-secondary)]">Yo‘nalish</p>
@@ -894,6 +983,9 @@ export function GoalsScreen({
   const { showToast } = useToast();
   const [goals, setGoals] = useState<GoalSummary[]>([]);
   const [filter, setFilter] = useState<FilterTab>('all');
+  const [horizonFilter, setHorizonFilter] = useState<GoalHorizon | 'all'>('all');
+  const [catalogOpen, setCatalogOpen] = useState(false);
+  const [busyGoalId, setBusyGoalId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [success, setSuccess] = useState('');
@@ -919,9 +1011,11 @@ export function GoalsScreen({
   });
 
   useEffect(() => {
-    onOverlayChange?.(sheetOpen || Boolean(confirmation) || Boolean(formMode) || aiInterviewOpen);
+    onOverlayChange?.(
+      sheetOpen || Boolean(confirmation) || Boolean(formMode) || aiInterviewOpen || catalogOpen,
+    );
     return () => onOverlayChange?.(false);
-  }, [sheetOpen, confirmation, formMode, aiInterviewOpen, onOverlayChange]);
+  }, [sheetOpen, confirmation, formMode, aiInterviewOpen, catalogOpen, onOverlayChange]);
 
   async function loadGoals() {
     const request = goalsRequestSequence.next();
@@ -1054,7 +1148,11 @@ export function GoalsScreen({
   }
 
   const empty = isGoalListEmpty(loading, loadError, goals);
-  const filteredGoals = filter === 'all' ? goals : goals.filter((goal) => goal.status === filter);
+  const statusFiltered = filter === 'all' ? goals : goals.filter((goal) => goal.status === filter);
+  const filteredGoals =
+    horizonFilter === 'all'
+      ? statusFiltered
+      : statusFiltered.filter((goal) => inferGoalHorizon(goal) === horizonFilter);
   const counts = {
     all: goals.length,
     active: goals.filter((g) => g.status === 'active').length,
@@ -1062,13 +1160,47 @@ export function GoalsScreen({
     completed: goals.filter((g) => g.status === 'completed').length,
   };
 
+  async function handleQuickGoalIncrement(goal: GoalSummary, delta: number, label?: string) {
+    await runMutation(async () => {
+      setBusyGoalId(goal.id);
+      setLoadError('');
+      try {
+        await api.createCheckIn(goal.id, {
+          task_id: null,
+          status: 'done',
+          value_delta: goal.metric_mode === 'cumulative' ? delta : null,
+          recorded_value:
+            goal.metric_mode === 'measurement'
+              ? Math.max(0, goal.current_value + delta)
+              : null,
+          note: label ?? null,
+          occurred_on: today(),
+          idempotency_key: createIdempotencyKey(),
+        });
+        const msg = label
+          ? `${label} belgilandi!`
+          : `“${goal.title}” +${formatMetricValue(delta)} ${goal.unit} qo‘shildi!`;
+        hapticNotification('success');
+        showToast(msg, 'success');
+        await loadGoals();
+      } catch (reason) {
+        const msg = errorMessage(reason);
+        setLoadError(msg);
+        hapticNotification('error');
+        showToast(msg, 'error');
+      } finally {
+        setBusyGoalId(null);
+      }
+    });
+  }
+
   return (
     <div className="space-y-5">
       <section className="goaly-page-banner">
         <div>
           <p className="goaly-page-banner-eyebrow">Rejalaringiz</p>
           <h1>Maqsadlar</h1>
-          <p>Shaxsiy maqsadlaringizni yarating, avtomatik reja tuzing va bosqichma-bosqich kuzating.</p>
+          <p>Kunlikdan oliy maqsadgacha — 100 ta tayyor reja yoki AI bilan shaxsiy reja tuzing.</p>
           {isDemoMode(mode) && (
             <div className="mt-3">
               <DemoLabel>Demo rejimi — o‘zgarishlar jonli saqlanadi</DemoLabel>
@@ -1080,13 +1212,24 @@ export function GoalsScreen({
           <Button
             onClick={() => {
               hapticImpact('light');
-              setAiInterviewOpen(true);
+              setCatalogOpen(true);
               setSuccess('');
             }}
             variant="primary"
           >
+            <TargetIcon className="size-4" />
+            <span>{PLAN_CATALOG.length} ta reja katalogi</span>
+          </Button>
+          <Button
+            onClick={() => {
+              hapticImpact('light');
+              setAiInterviewOpen(true);
+              setSuccess('');
+            }}
+            variant="secondary"
+          >
             <SparklesIcon />
-            <span>AI bilan yaratish</span>
+            <span>AI bilan</span>
           </Button>
           <Button
             onClick={() => {
@@ -1101,6 +1244,35 @@ export function GoalsScreen({
           </Button>
         </div>
       </section>
+
+      {/* 5 Horizon Filter Tabs */}
+      <div aria-label="Muddat darajasi filtri" className="goaly-pills-bar" role="group">
+        <button
+          aria-pressed={horizonFilter === 'all'}
+          className={`goaly-pill-tab ${horizonFilter === 'all' ? 'active' : ''}`}
+          onClick={() => {
+            hapticSelection();
+            setHorizonFilter('all');
+          }}
+          type="button"
+        >
+          Barcha daraja
+        </button>
+        {GOAL_HORIZON_LIST.map((h) => (
+          <button
+            aria-pressed={horizonFilter === h.id}
+            className={`goaly-pill-tab ${horizonFilter === h.id ? 'active' : ''}`}
+            key={h.id}
+            onClick={() => {
+              hapticSelection();
+              setHorizonFilter(h.id);
+            }}
+            type="button"
+          >
+            {h.label}
+          </button>
+        ))}
+      </div>
 
       {!loading && goals.length > 0 && (
         <div aria-label="Maqsadlar filtri" className="goaly-pills-bar" role="group">
@@ -1231,83 +1403,40 @@ export function GoalsScreen({
         </div>
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
-          {filteredGoals.map((goal) => {
-            const accent = GOAL_TYPE_ACCENTS[goal.goal_type];
-            const pct = clampProgress(goal.progress_percent);
-            return (
-              <article className="goaly-card flex flex-col justify-between gap-4" key={goal.id}>
-                <div>
-                  <div className="flex items-start gap-3.5">
-                    <span aria-hidden="true" className={`goaly-goal-icon ${accent}`}>
-                      <GoalCategoryIcon size="lg" type={goal.goal_type} />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge tone={statusTone(goal.status)}>{STATUS_LABELS[goal.status]}</Badge>
-                        <Badge tone={paceTone(goal.pace_status)}>
-                          {PACE_STATUS_LABELS[goal.pace_status]}
-                        </Badge>
-                        <Badge tone="neutral">{PRIORITY_LABELS[goal.priority]}</Badge>
-                      </div>
-                      <h2 className="mt-2 break-words text-lg font-bold text-[var(--goaly-text)]">
-                        {goal.title}
-                      </h2>
-                      {goal.description && (
-                        <p className="mt-1 line-clamp-2 text-sm text-[var(--goaly-text-secondary)]">
-                          {goal.description}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="mt-5">
-                    <div className="mb-2 flex items-center justify-between text-xs font-semibold">
-                      <span className="text-[var(--goaly-text-secondary)]">
-                        {formatMetricValue(goal.current_value)} / {formatMetricValue(goal.target_value)}{' '}
-                        {goal.unit}
-                      </span>
-                      <span className="tabular-nums text-[var(--goaly-text)]">{pct}%</span>
-                    </div>
-                    <div
-                      aria-label={`${goal.title} jarayoni`}
-                      aria-valuemax={100}
-                      aria-valuemin={0}
-                      aria-valuenow={pct}
-                      className="goaly-progress-track"
-                      role="progressbar"
-                    >
-                      <div
-                        className={`goaly-progress-fill ${accent}`}
-                        style={cssVar('--progress', `${pct}%`)}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--goaly-muted)]">
-                    <span>
-                      {GOAL_TYPE_LABELS[goal.goal_type]} · {goal.active_task_count} faol vazifa
-                    </span>
-                    <span>
-                      {formatCompactDeadline(goal.deadline_date)} · {formatDaysRemaining(goal.days_remaining)}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap gap-2 border-t border-[var(--goaly-border)] pt-3.5">
-                  <Button onClick={() => void openDetail(goal.id)} size="sm" variant="secondary">
-                    Tafsilotlar
-                  </Button>
-                  <Button onClick={() => setFormMode(goal.id)} size="sm" variant="secondary">
-                    Tahrirlash
-                  </Button>
-                  <Button onClick={() => setConfirmation(goal)} size="sm" variant="danger">
-                    O‘chirish
-                  </Button>
-                </div>
-              </article>
-            );
-          })}
+          {filteredGoals.map((goal) => (
+            <div className="flex flex-col gap-2" key={goal.id}>
+              <GoalVisualWidget
+                busy={busyGoalId === goal.id}
+                goal={goal}
+                onOpenGoal={(id) => void openDetail(id)}
+                onQuickIncrement={handleQuickGoalIncrement}
+                todayDate={today()}
+              />
+              <div className="flex flex-wrap gap-2 px-1">
+                <Button onClick={() => void openDetail(goal.id)} size="sm" variant="secondary">
+                  Tafsilotlar
+                </Button>
+                <Button onClick={() => setFormMode(goal.id)} size="sm" variant="secondary">
+                  Tahrirlash
+                </Button>
+                <Button onClick={() => setConfirmation(goal)} size="sm" variant="danger">
+                  O‘chirish
+                </Button>
+              </div>
+            </div>
+          ))}
         </div>
+      )}
+
+      {catalogOpen && (
+        <PlanCatalogSheet
+          initialHorizon={horizonFilter}
+          onClose={() => setCatalogOpen(false)}
+          onCreated={async (created) => {
+            setSuccess(`Yangi reja qo‘shildi: “${created.goal.title}”.`);
+            await loadGoals();
+          }}
+        />
       )}
 
       {aiInterviewOpen && (

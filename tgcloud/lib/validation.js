@@ -1,9 +1,11 @@
 import {
   CHECK_IN_STATUSES,
+  GOAL_HORIZONS,
   GOAL_PRIORITIES,
   GOAL_STATUSES,
   GOAL_TYPES,
   GOAL_UPDATABLE_STATUSES,
+  GOAL_VISUAL_THEMES,
   MAX_NUMERIC_VALUE,
   MAX_SCALED_VALUE,
   METRIC_DIRECTIONS,
@@ -365,6 +367,12 @@ export function validatePlanningConfig(input, fieldPrefix = 'planning_config') {
     'session_target',
     'initial_milestones',
     'initial_tasks',
+    'horizon',
+    'selected_months',
+    'template_id',
+    'visual_theme',
+    'quick_step',
+    'prayer_city',
   ];
   checkAllowedKeys(input, allowed, issues, fieldPrefix);
 
@@ -529,6 +537,63 @@ export function validatePlanningConfig(input, fieldPrefix = 'planning_config') {
       `${fieldPrefix}.preferred_weekdays`,
       'preferred_weekdays soni days_per_week qiymatiga teng bo‘lishi kerak',
     );
+  }
+
+  if (input.horizon !== undefined) {
+    if (!isValidEnum(input.horizon, GOAL_HORIZONS)) {
+      addIssue(issues, `${fieldPrefix}.horizon`, 'horizon noto‘g‘ri qiymatda');
+    } else {
+      data.horizon = input.horizon;
+    }
+  }
+
+  if (input.selected_months !== undefined) {
+    if (
+      !Array.isArray(input.selected_months) ||
+      input.selected_months.length < 1 ||
+      input.selected_months.length > 12
+    ) {
+      addIssue(issues, `${fieldPrefix}.selected_months`, 'Kamida 1 ta va ko‘pi bilan 12 ta oy tanlanishi kerak');
+    } else {
+      const seen = new Set();
+      let validMonths = true;
+      for (let i = 0; i < input.selected_months.length; i += 1) {
+        const m = input.selected_months[i];
+        if (typeof m !== 'number' || !Number.isInteger(m) || m < 1 || m > 12 || seen.has(m)) {
+          validMonths = false;
+          addIssue(issues, `${fieldPrefix}.selected_months`, 'Oylar 1–12 oralig‘ida takrorlanmas butun son bo‘lishi kerak');
+          break;
+        }
+        seen.add(m);
+      }
+      if (validMonths) data.selected_months = [...input.selected_months];
+    }
+  }
+
+  if (input.template_id !== undefined) {
+    const res = validateString(input.template_id, `${fieldPrefix}.template_id`, { min: 1, max: 64 });
+    if (!res.ok) issues.push(...res.issues);
+    else data.template_id = res.data;
+  }
+
+  if (input.visual_theme !== undefined) {
+    if (!isValidEnum(input.visual_theme, GOAL_VISUAL_THEMES)) {
+      addIssue(issues, `${fieldPrefix}.visual_theme`, 'visual_theme noto‘g‘ri qiymatda');
+    } else {
+      data.visual_theme = input.visual_theme;
+    }
+  }
+
+  if (input.quick_step !== undefined) {
+    const res = validateDecimalNumber(input.quick_step, `${fieldPrefix}.quick_step`, { positive: true });
+    if (!res.ok) issues.push(...res.issues);
+    else data.quick_step = res.data;
+  }
+
+  if (input.prayer_city !== undefined) {
+    const res = validateString(input.prayer_city, `${fieldPrefix}.prayer_city`, { min: 1, max: 64 });
+    if (!res.ok) issues.push(...res.issues);
+    else data.prayer_city = res.data;
   }
 
   return issues.length > 0 ? fail(issues) : ok(data);

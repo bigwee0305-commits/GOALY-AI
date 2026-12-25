@@ -23,6 +23,21 @@ export const GOAL_TYPES = Object.freeze([
 export const GOAL_STATUSES = Object.freeze(['active', 'paused', 'completed', 'archived']);
 export const GOAL_UPDATABLE_STATUSES = Object.freeze(['active', 'paused', 'completed']);
 export const GOAL_PRIORITIES = Object.freeze(['low', 'medium', 'high']);
+export const GOAL_HORIZONS = Object.freeze(['daily', 'weekly', 'monthly', 'yearly', 'ultimate']);
+export const GOAL_VISUAL_THEMES = Object.freeze([
+  'water',
+  'prayer',
+  'savings',
+  'book',
+  'running',
+  'fitness',
+  'language',
+  'coding',
+  'habit',
+  'family',
+  'health',
+  'vision',
+]);
 export const METRIC_MODES = Object.freeze(['cumulative', 'measurement', 'habit']);
 export const METRIC_DIRECTIONS = Object.freeze(['increase', 'decrease', 'maintain']);
 export const PLANNING_ENGINE_MODES = Object.freeze(['rule-based', 'ai']);

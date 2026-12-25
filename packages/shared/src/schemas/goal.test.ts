@@ -433,5 +433,46 @@ describe('goal schemas', () => {
       }
       expect(listGoalsQuerySchema.safeParse({ limit: '100' }).success).toBe(false);
     });
+
+    it('validates horizon, selected_months, visual_theme, quick_step, and prayer_city in planning_config', () => {
+      expect(
+        createGoalSchema.safeParse({
+          title: 'Kuniga 2 litr suv ichish',
+          goal_type: 'custom',
+          metric_mode: 'cumulative',
+          metric_direction: 'increase',
+          unit: 'ml',
+          start_value: 0,
+          target_value: 2000,
+          ...baseDates,
+          planning_config: {
+            horizon: 'monthly',
+            selected_months: [1, 2, 3],
+            template_id: 'water-2l',
+            visual_theme: 'water',
+            quick_step: 250,
+            prayer_city: 'Toshkent',
+          },
+        }).success,
+      ).toBe(true);
+
+      // Duplicate months rejected
+      expect(
+        createGoalSchema.safeParse({
+          title: 'Takroriy oylar',
+          goal_type: 'custom',
+          metric_mode: 'habit',
+          metric_direction: 'increase',
+          unit: 'kun',
+          start_value: 0,
+          target_value: 30,
+          ...baseDates,
+          planning_config: {
+            horizon: 'monthly',
+            selected_months: [1, 1],
+          },
+        }).success,
+      ).toBe(false);
+    });
   });
 });

@@ -1,9 +1,21 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
-import type { AiCoachResponse, CheckInStatus, TodayTaskItem } from '@goaly/shared';
+import type {
+  AiCoachResponse,
+  CheckInStatus,
+  GoalHorizon,
+  GoalSummary,
+  TodayTaskItem,
+} from '@goaly/shared';
 import { isDemoMode, type ApiMode } from '../api/client.js';
 import { getUserFacingErrorMessage } from '../api/errors.js';
 import { api } from '../api/index.js';
 import type { AppScreen } from '../app-model.js';
+import {
+  GOAL_HORIZON_LIST,
+  inferGoalHorizon,
+  PLAN_CATALOG,
+} from '../catalog/plan-catalog.js';
+import { GoalVisualWidget } from '../components/GoalVisualWidget.js';
 import {
   ArrowRightIcon,
   CheckIcon,
@@ -13,6 +25,7 @@ import {
   SparklesIcon,
   TargetIcon,
 } from '../components/icons.js';
+import { PlanCatalogSheet } from '../components/PlanCatalogSheet.js';
 import { useToast } from '../components/Toast.js';
 import {
   Button,
@@ -23,21 +36,20 @@ import {
   Skeleton,
   StatusBanner,
 } from '../components/ui.js';
-import { hapticNotification } from '../session/telegram-runtime.js';
+import { hapticNotification, hapticSelection } from '../session/telegram-runtime.js';
 import { createRequestSequence, createSubmissionGuard } from './goals-model.js';
 import {
   buildTaskCheckInPayload,
   buildWeeklyOverview,
   canOneTapCompleteTask,
   computeDailyProgress,
-  formatCompactDeadline,
+  createIdempotencyKey,
   formatMetricValue,
   formatUzbekDate,
   getHomeViewState,
   getLocalIsoDate,
   getRemainingTaskAmount,
   getTimeGreeting,
-  GOAL_TYPE_ACCENTS,
   RECURRENCE_LABELS,
   selectActiveGoals,
   type HomeDashboardData,
@@ -364,7 +376,10 @@ export function HomeScreen({
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
+  const [busyGoalId, setBusyGoalId] = useState<string | null>(null);
   const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null);
+  const [horizonFilter, setHorizonFilter] = useState<GoalHorizon | 'all'>('all');
+  const [catalogOpen, setCatalogOpen] = useState(false);
   const [coach, setCoach] = useState<AiCoachResponse | null>(null);
   const [coachLoading, setCoachLoading] = useState(false);
   const [coachError, setCoachError] = useState('');
@@ -493,10 +508,49 @@ export function HomeScreen({
     return failureMessage;
   }
 
+  async function handleQuickGoalIncrement(goal: GoalSummary, delta: number, label?: string) {
+    await runMutation(async () => {
+      setBusyGoalId(goal.id);
+      setError('');
+      try {
+        await api.createCheckIn(goal.id, {
+          task_id: null,
+          status: 'done',
+          value_delta: goal.metric_mode === 'cumulative' ? delta : null,
+          recorded_value:
+            goal.metric_mode === 'measurement'
+              ? Math.max(0, goal.current_value + delta)
+              : null,
+          note: label ?? null,
+          occurred_on: todayIsoDate,
+          idempotency_key: createIdempotencyKey(),
+        });
+        if (!mounted.current) return;
+        const msg = label
+          ? `${label} belgilandi!`
+          : `“${goal.title}” +${formatMetricValue(delta)} ${goal.unit} qo‘shildi!`;
+        hapticNotification('success');
+        showToast(msg, 'success');
+        await loadDashboard({ silent: true });
+      } catch (reason) {
+        const msg = getErrorMessage(reason);
+        hapticNotification('error');
+        showToast(msg, 'error');
+        if (mounted.current) setError(msg);
+      } finally {
+        if (mounted.current) setBusyGoalId(null);
+      }
+    });
+  }
+
   const viewState = getHomeViewState(loading, error, data);
   const daily = data ? computeDailyProgress(data.todayTasks, data.stats) : null;
   const activeGoals = data ? selectActiveGoals(data.goals) : [];
-  const visibleGoals = activeGoals.slice(0, MAX_VISIBLE_GOALS);
+  const filteredActiveGoals =
+    horizonFilter === 'all'
+      ? activeGoals
+      : activeGoals.filter((goal) => inferGoalHorizon(goal) === horizonFilter);
+  const visibleGoals = filteredActiveGoals.slice(0, MAX_VISIBLE_GOALS);
   const weekly = data ? buildWeeklyOverview(data.stats.daily_series, todayIsoDate) : null;
 
   const defaultCoachTitle =
@@ -537,17 +591,40 @@ export function HomeScreen({
           </button>
         </div>
 
-        <button
-          className="goaly-playful-cta"
-          onClick={() =>
-            onOpenAiGoal ? onOpenAiGoal() : onCreateGoal ? onCreateGoal() : onNavigate('goals')
-          }
-          type="button"
-        >
-          <SparklesIcon className="size-5" />
-          <span>AI bilan maqsad</span>
-        </button>
+        <div className="goaly-hero-cta-row">
+          <button
+            className="goaly-playful-cta"
+            onClick={() =>
+              onOpenAiGoal ? onOpenAiGoal() : onCreateGoal ? onCreateGoal() : onNavigate('goals')
+            }
+            type="button"
+          >
+            <SparklesIcon className="size-5" />
+            <span>AI bilan maqsad</span>
+          </button>
+          <button
+            className="goaly-playful-cta-secondary"
+            onClick={() => {
+              hapticSelection();
+              setCatalogOpen(true);
+            }}
+            type="button"
+          >
+            <TargetIcon className="size-5" />
+            <span>{PLAN_CATALOG.length} ta tayyor reja</span>
+          </button>
+        </div>
       </section>
+
+      {catalogOpen && (
+        <PlanCatalogSheet
+          initialHorizon={horizonFilter}
+          onClose={() => setCatalogOpen(false)}
+          onCreated={async () => {
+            await loadDashboard({ silent: true });
+          }}
+        />
+      )}
 
       {notice && (
         <StatusBanner className="mb-4" tone="success">
@@ -767,12 +844,12 @@ export function HomeScreen({
             </div>
           </section>
 
-          {/* 5. Active Goals White Tile */}
-          <section aria-label="Faol maqsadlar" className="goaly-goals-tile">
-            <div className="goaly-card-heading mb-0">
+          {/* 5. Active Goals Interactive Visual Widgets with 5 Horizons */}
+          <section aria-label="Faol maqsadlar" className="goaly-section goaly-grid-span-full">
+            <div className="goaly-section-heading">
               <div className="flex items-center gap-2.5">
-                <h2>Faol maqsadlar</h2>
-                <span className="goaly-count">{activeGoals.length} ta</span>
+                <h2>Faol rejalar</h2>
+                <span className="goaly-count">{filteredActiveGoals.length} ta</span>
               </div>
               <button className="goaly-link" onClick={() => onNavigate('goals')} type="button">
                 <span>Barchasi</span>
@@ -780,77 +857,79 @@ export function HomeScreen({
               </button>
             </div>
 
-            {activeGoals.length === 0 ? (
-              <EmptyState
-                action={
-                  <Button
-                    onClick={() =>
-                      onOpenAiGoal
-                        ? onOpenAiGoal()
-                        : onCreateGoal
-                          ? onCreateGoal()
-                          : onNavigate('goals')
-                    }
-                    size="sm"
-                    variant="primary"
-                  >
-                    + Yangi maqsad
-                  </Button>
-                }
-                compact
-                description="O‘qish, jamg‘arma, til o‘rganish yoki sport bo‘yicha birinchi maqsadingizni qo‘shing."
-                icon={<TargetIcon className="size-5" />}
-                title="Faol maqsadlar yo‘q"
-              />
-            ) : (
-              <div className="flex flex-col gap-3">
-                {visibleGoals.map((goal) => {
-                  const pct = clampProgress(goal.progress_percent);
-                  const accent = GOAL_TYPE_ACCENTS[goal.goal_type];
-                  return (
-                    <button
-                      aria-label={`${goal.title}, ${pct}%. Maqsad tafsilotlarini ochish`}
-                      className="goaly-goal-row-btn"
-                      key={goal.id}
-                      onClick={() => (onOpenGoal ? onOpenGoal(goal.id) : onNavigate('goals'))}
-                      type="button"
-                    >
-                      <div className="goaly-goal-row-top">
-                        <div className="min-w-0">
-                          <span className="goaly-goal-row-title">{goal.title}</span>
-                          <span className="goaly-goal-row-sub">
-                            {formatCompactDeadline(goal.deadline_date)} ·{' '}
-                            {formatMetricValue(goal.current_value)} /{' '}
-                            {formatMetricValue(goal.target_value)} {goal.unit}
-                          </span>
-                        </div>
-                        <span className="goaly-goal-row-pct">{pct}%</span>
-                      </div>
-                      <div
-                        aria-label={`${goal.title} jarayoni`}
-                        aria-valuemax={100}
-                        aria-valuemin={0}
-                        aria-valuenow={pct}
-                        className="goaly-progress-track"
-                        role="progressbar"
-                      >
-                        <div
-                          className={`goaly-progress-fill ${accent}`}
-                          style={cssVar('--progress', `${pct}%`)}
-                        />
-                      </div>
-                    </button>
-                  );
-                })}
+            <div aria-label="Reja darajasi bo‘yicha filtr" className="goaly-pills-bar mb-3" role="group">
+              <button
+                aria-pressed={horizonFilter === 'all'}
+                className={`goaly-pill-tab ${horizonFilter === 'all' ? 'active' : ''}`}
+                onClick={() => {
+                  hapticSelection();
+                  setHorizonFilter('all');
+                }}
+                type="button"
+              >
+                Barchasi
+              </button>
+              {GOAL_HORIZON_LIST.map((h) => (
+                <button
+                  aria-pressed={horizonFilter === h.id}
+                  className={`goaly-pill-tab ${horizonFilter === h.id ? 'active' : ''}`}
+                  key={h.id}
+                  onClick={() => {
+                    hapticSelection();
+                    setHorizonFilter(h.id);
+                  }}
+                  type="button"
+                >
+                  {h.shortLabel}
+                </button>
+              ))}
+            </div>
 
-                {activeGoals.length > MAX_VISIBLE_GOALS && (
+            {filteredActiveGoals.length === 0 ? (
+              <div className="goaly-card">
+                <EmptyState
+                  action={
+                    <Button
+                      onClick={() => setCatalogOpen(true)}
+                      size="sm"
+                      variant="primary"
+                    >
+                      + {PLAN_CATALOG.length} ta tayyor rejadan tanlash
+                    </Button>
+                  }
+                  compact
+                  description="Suv ichish, 5 vaqt namoz, kitob o‘qish, jamg‘arma yoki oliy orzularingizdan tanlang."
+                  icon={<TargetIcon className="size-5" />}
+                  title={
+                    horizonFilter === 'all'
+                      ? 'Faol rejalar hali yo‘q'
+                      : 'Bu darajada hali reja yo‘q'
+                  }
+                />
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="goaly-visual-grid">
+                  {visibleGoals.map((goal) => (
+                    <GoalVisualWidget
+                      busy={busyGoalId === goal.id}
+                      goal={goal}
+                      key={goal.id}
+                      onOpenGoal={(id) => (onOpenGoal ? onOpenGoal(id) : onNavigate('goals'))}
+                      onQuickIncrement={handleQuickGoalIncrement}
+                      todayDate={todayIsoDate}
+                    />
+                  ))}
+                </div>
+
+                {filteredActiveGoals.length > MAX_VISIBLE_GOALS && (
                   <Button
                     fullWidth
                     onClick={() => onNavigate('goals')}
                     size="sm"
                     variant="secondary"
                   >
-                    Yana {activeGoals.length - MAX_VISIBLE_GOALS} ta maqsadni ko‘rish
+                    Yana {filteredActiveGoals.length - MAX_VISIBLE_GOALS} ta rejani ko‘rish
                   </Button>
                 )}
               </div>

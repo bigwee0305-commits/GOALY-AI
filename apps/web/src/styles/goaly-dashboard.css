@@ -1817,3 +1817,428 @@
     font-size: 10px;
   }
 }
+
+/* ---------- 17. INTERACTIVE VISUAL GOAL WIDGETS & 100-PLAN CATALOG ---------- */
+
+.goaly-hero-cta-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+@media (min-width: 520px) {
+  .goaly-hero-cta-row {
+    grid-template-columns: 1.15fr 0.85fr;
+  }
+}
+
+.goaly-playful-cta-secondary {
+  width: 100%;
+  min-height: 54px;
+  padding: 0 18px;
+  border-radius: 20px;
+  border: 2px solid var(--goaly-border-subtle);
+  border-bottom: 4px solid var(--goaly-border-default);
+  background: var(--goaly-surface);
+  color: var(--goaly-text);
+  font-family: var(--goaly-font-display);
+  font-size: 15px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: transform 0.14s ease, background 0.16s ease;
+}
+
+.goaly-playful-cta-secondary:hover {
+  background: var(--goaly-surface-hover);
+  transform: translateY(-1px);
+}
+
+.goaly-playful-cta-secondary:active {
+  transform: translateY(2px);
+  border-bottom-width: 2px;
+}
+
+.goaly-visual-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+@media (min-width: 780px) {
+  .goaly-visual-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.goaly-visual-card {
+  border-radius: 26px;
+  padding: 18px;
+  background: var(--goaly-surface);
+  border: 1px solid var(--goaly-border-subtle);
+  box-shadow: var(--goaly-shadow-sm);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-width: 0;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.goaly-visual-card:hover {
+  transform: translateY(-1px);
+}
+
+.goaly-visual-default {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+}
+
+.goaly-visual-prayer {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  background: var(--goaly-mint);
+  color: var(--goaly-mint-text);
+  border-color: transparent;
+}
+
+.goaly-visual-savings {
+  background: var(--goaly-apricot);
+  color: var(--goaly-apricot-text);
+  border-color: transparent;
+}
+
+.goaly-visual-book {
+  background: var(--goaly-lilac);
+  color: var(--goaly-lilac-text);
+  border-color: transparent;
+}
+
+.goaly-visual-vision {
+  background: linear-gradient(135deg, var(--goaly-lilac) 0%, var(--goaly-surface) 100%);
+}
+
+.goaly-visual-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  font-family: var(--goaly-font-display);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.goaly-visual-pill.water {
+  background: #e0f2fe;
+  color: #0284c7;
+}
+
+[data-theme='dark'] .goaly-visual-pill.water {
+  background: rgba(56, 189, 248, 0.2);
+  color: #7dd3fc;
+}
+
+.goaly-visual-pill.warm {
+  background: rgba(255, 255, 255, 0.72);
+  color: #1f2147;
+}
+
+[data-theme='dark'] .goaly-visual-pill.warm {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffeed9;
+}
+
+.goaly-visual-pill.lilac {
+  background: rgba(255, 255, 255, 0.78);
+  color: #5b3fe0;
+}
+
+[data-theme='dark'] .goaly-visual-pill.lilac {
+  background: rgba(255, 255, 255, 0.12);
+  color: #dcd2ff;
+}
+
+.goaly-visual-pill.neutral {
+  background: var(--goaly-sky);
+  color: var(--goaly-violet-main);
+}
+
+.goaly-visual-pct {
+  font-family: var(--goaly-font-display);
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+
+.goaly-visual-pct-big {
+  font-family: var(--goaly-font-display);
+  font-size: 20px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--goaly-text);
+  flex-shrink: 0;
+}
+
+.goaly-visual-title {
+  margin: 0;
+  font-family: var(--goaly-font-display);
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+
+.goaly-visual-sub {
+  margin: 3px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0.78;
+}
+
+.goaly-visual-action-btn {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  border: 0;
+  font-family: var(--goaly-font-display);
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.goaly-visual-action-btn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.goaly-visual-action-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.goaly-visual-action-btn.water {
+  background: #0284c7;
+  color: #ffffff;
+  border-bottom: 3px solid #0369a1;
+}
+
+.goaly-visual-action-btn.water-soft {
+  background: #e0f2fe;
+  color: #0284c7;
+}
+
+[data-theme='dark'] .goaly-visual-action-btn.water-soft {
+  background: rgba(56, 189, 248, 0.22);
+  color: #bae6fd;
+}
+
+.goaly-visual-action-btn.savings {
+  background: #1f2147;
+  color: #ffffff;
+  border-bottom: 3px solid #0f1029;
+}
+
+[data-theme='dark'] .goaly-visual-action-btn.savings {
+  background: #ff7043;
+  color: #ffffff;
+  border-bottom-color: #c2410c;
+}
+
+.goaly-visual-action-btn.violet {
+  background: var(--goaly-violet-main);
+  color: #ffffff;
+  border-bottom: 3px solid var(--goaly-violet-lip);
+}
+
+.goaly-water-bottle-wrap {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+
+.goaly-water-fill-rect {
+  transition: y 0.55s cubic-bezier(0.22, 1, 0.36, 1), height 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Prayer Tracker */
+.goaly-prayer-eyebrow {
+  display: block;
+  font-family: var(--goaly-font-display);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: #0f5c39;
+}
+
+[data-theme='dark'] .goaly-prayer-eyebrow {
+  color: #8df5c3;
+}
+
+.goaly-prayer-next {
+  margin: 2px 0 0;
+  font-family: var(--goaly-font-display);
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--goaly-mint-text);
+}
+
+.goaly-prayer-countdown {
+  margin: 3px 0 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f5c39;
+}
+
+[data-theme='dark'] .goaly-prayer-countdown {
+  color: #a7f3d0;
+}
+
+.goaly-prayer-moon-badge {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 16px;
+  background: #ffffff;
+  color: #0f5c39;
+  display: grid;
+  place-items: center;
+}
+
+[data-theme='dark'] .goaly-prayer-moon-badge {
+  background: rgba(255, 255, 255, 0.14);
+  color: #8df5c3;
+}
+
+.goaly-prayer-slots {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.goaly-prayer-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 3px;
+  border-radius: 14px;
+  border: 2px solid transparent;
+  background: rgba(255, 255, 255, 0.82);
+  color: #1f2147;
+  cursor: pointer;
+  transition: transform 0.14s ease, background 0.16s ease;
+}
+
+[data-theme='dark'] .goaly-prayer-slot {
+  background: rgba(255, 255, 255, 0.1);
+  color: #e6fff3;
+}
+
+.goaly-prayer-slot:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.goaly-prayer-slot.next {
+  border-color: #0f5c39;
+  background: #ffffff;
+}
+
+[data-theme='dark'] .goaly-prayer-slot.next {
+  border-color: #8df5c3;
+  background: rgba(141, 245, 195, 0.18);
+}
+
+.goaly-prayer-slot.done {
+  background: #0f5c39;
+  color: #ffffff;
+  cursor: default;
+}
+
+[data-theme='dark'] .goaly-prayer-slot.done {
+  background: #2cd48b;
+  color: #0e241e;
+}
+
+.goaly-prayer-slot-name {
+  font-family: var(--goaly-font-display);
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.goaly-prayer-slot-time {
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.82;
+}
+
+/* Catalog cards & Month selector */
+.goaly-visual-icon-box {
+  width: 50px;
+  height: 50px;
+  flex-shrink: 0;
+  border-radius: 16px;
+  background: var(--goaly-sky);
+  display: grid;
+  place-items: center;
+}
+
+.goaly-catalog-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 22px;
+  border: 1px solid var(--goaly-border-subtle);
+  background: var(--goaly-surface);
+  box-shadow: var(--goaly-shadow-sm);
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.16s ease;
+}
+
+.goaly-catalog-card:hover {
+  transform: translateY(-1px);
+  border-color: var(--goaly-violet-main);
+}
+
+.goaly-catalog-horizon {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: var(--goaly-accent-soft);
+  color: var(--goaly-violet-main);
+  font-family: var(--goaly-font-display);
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+.goaly-month-pill {
+  min-height: 36px;
+  border-radius: 9999px;
+  border: 0;
+  background: var(--goaly-sky);
+  color: var(--goaly-text);
+  font-family: var(--goaly-font-display);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.14s ease, background 0.16s ease, color 0.16s ease;
+}
+
+.goaly-month-pill.active {
+  background: var(--goaly-violet-main);
+  color: #ffffff;
+}

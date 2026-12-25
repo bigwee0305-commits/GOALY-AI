@@ -3,10 +3,12 @@ import type { REMINDER_STATUSES, REMINDER_TYPES } from '../constants/index.js';
 import type {
   checkInSchema,
   checkInStatusSchema,
+  goalHorizonSchema,
   goalPrioritySchema,
   goalSchema,
   goalStatusSchema,
   goalTypeSchema,
+  goalVisualThemeSchema,
   metricDirectionSchema,
   metricModeSchema,
   milestoneSchema,
@@ -24,6 +26,8 @@ import type {
 export type GoalType = z.infer<typeof goalTypeSchema>;
 export type GoalStatus = z.infer<typeof goalStatusSchema>;
 export type GoalPriority = z.infer<typeof goalPrioritySchema>;
+export type GoalHorizon = z.infer<typeof goalHorizonSchema>;
+export type GoalVisualTheme = z.infer<typeof goalVisualThemeSchema>;
 export type MetricMode = z.infer<typeof metricModeSchema>;
 export type MetricDirection = z.infer<typeof metricDirectionSchema>;
 export type PlanningEngineMode = z.infer<typeof planningEngineModeSchema>;

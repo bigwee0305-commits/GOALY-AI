@@ -20,6 +20,21 @@ export const GOAL_TYPES = [
 
 export const GOAL_STATUSES = ['active', 'paused', 'completed', 'archived'] as const;
 export const GOAL_PRIORITIES = ['low', 'medium', 'high'] as const;
+export const GOAL_HORIZONS = ['daily', 'weekly', 'monthly', 'yearly', 'ultimate'] as const;
+export const GOAL_VISUAL_THEMES = [
+  'water',
+  'prayer',
+  'savings',
+  'book',
+  'running',
+  'fitness',
+  'language',
+  'coding',
+  'habit',
+  'family',
+  'health',
+  'vision',
+] as const;
 export const METRIC_MODES = ['cumulative', 'measurement', 'habit'] as const;
 export const METRIC_DIRECTIONS = ['increase', 'decrease', 'maintain'] as const;
 export const PLANNING_ENGINE_MODES = ['rule-based', 'ai'] as const;

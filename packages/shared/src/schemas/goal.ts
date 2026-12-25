@@ -1,8 +1,10 @@
 import { z } from 'zod';
 import {
+  GOAL_HORIZONS,
   GOAL_PRIORITIES,
   GOAL_STATUSES,
   GOAL_TYPES,
+  GOAL_VISUAL_THEMES,
   METRIC_DIRECTIONS,
   METRIC_MODES,
   MILESTONE_STATUSES,
@@ -28,11 +30,21 @@ import { customPlanSchema } from './ai.js';
 export const goalTypeSchema = z.enum(GOAL_TYPES);
 export const goalStatusSchema = z.enum(GOAL_STATUSES);
 export const goalPrioritySchema = z.enum(GOAL_PRIORITIES);
+export const goalHorizonSchema = z.enum(GOAL_HORIZONS);
+export const goalVisualThemeSchema = z.enum(GOAL_VISUAL_THEMES);
 export const metricModeSchema = z.enum(METRIC_MODES);
 export const metricDirectionSchema = z.enum(METRIC_DIRECTIONS);
 export const planningEngineModeSchema = z.enum(PLANNING_ENGINE_MODES);
 export const milestoneStatusSchema = z.enum(MILESTONE_STATUSES);
 export const paceStatusSchema = z.enum(PACE_STATUSES);
+
+export const selectedMonthsSchema = z
+  .array(z.number().int().min(1).max(12))
+  .min(1, { error: 'Kamida 1 ta oy tanlanishi kerak' })
+  .max(12, { error: 'Ko‘pi bilan 12 ta oy tanlanishi mumkin' })
+  .refine((months) => new Set(months).size === months.length, {
+    error: 'Tanlangan oylar takrorlanmasligi kerak',
+  });
 
 export const planningConfigMilestoneInputSchema = z
   .object({
@@ -60,6 +72,12 @@ export const planningConfigSchema = z
     session_target: positiveDecimalSchema.optional(),
     initial_milestones: z.array(planningConfigMilestoneInputSchema).max(20).optional(),
     initial_tasks: z.array(planningConfigTaskInputSchema).max(50).optional(),
+    horizon: goalHorizonSchema.optional(),
+    selected_months: selectedMonthsSchema.optional(),
+    template_id: z.string().trim().min(1).max(64).optional(),
+    visual_theme: goalVisualThemeSchema.optional(),
+    quick_step: positiveDecimalSchema.optional(),
+    prayer_city: z.string().trim().min(1).max(64).optional(),
   })
   .strict()
   .superRefine((config, ctx) => {
