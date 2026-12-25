@@ -192,6 +192,23 @@ export function AiGoalInterviewSheet({ onClose, onSaved }: AiGoalInterviewSheetP
         </div>
 
         <div className="goaly-sheet-body space-y-4">
+          <div className="goaly-ai-mascot-banner">
+            <img
+              alt=""
+              aria-hidden="true"
+              className="size-16 shrink-0 object-contain"
+              src="/illustrations/coach-mascot.png"
+            />
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-[var(--goaly-violet-main)]">
+                AI Murabbiy · {aiPowered === false ? 'Tezkor reja' : 'Gemini'}
+              </p>
+              <p className="mt-0.5 text-sm font-extrabold leading-snug text-[var(--goaly-lilac-text)]">
+                Keling, rejangizni birga tuzamiz!
+              </p>
+            </div>
+          </div>
+
           <div className="goaly-ai-chat">
             {messages.map((msg, idx) => (
               <div

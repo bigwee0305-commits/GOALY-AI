@@ -505,7 +505,7 @@ export function TasksScreen({
           )}
 
           <div className="goaly-kpi-grid">
-            <div className="goaly-kpi-card">
+            <div className="goaly-kpi-card goaly-kpi-lilac">
               <span aria-hidden="true" className="goaly-stat-icon purple">
                 <TargetIcon className="size-5" />
               </span>
@@ -515,7 +515,7 @@ export function TasksScreen({
               </div>
             </div>
 
-            <div className="goaly-kpi-card">
+            <div className="goaly-kpi-card goaly-kpi-mint">
               <span aria-hidden="true" className="goaly-stat-icon cyan">
                 <CheckCircleIcon className="size-5" />
               </span>
@@ -525,7 +525,7 @@ export function TasksScreen({
               </div>
             </div>
 
-            <div className="goaly-kpi-card">
+            <div className="goaly-kpi-card goaly-kpi-apricot">
               <span aria-hidden="true" className="goaly-stat-icon orange">
                 <FlameIcon className="size-5" />
               </span>
@@ -591,126 +591,113 @@ export function TasksScreen({
                     className={`goaly-task ${taskState === 'completed' ? 'completed' : taskState === 'skipped' ? 'skipped' : ''}`}
                     key={task.id}
                   >
-                    <button
-                      aria-label={`${task.title} vazifasini bajarish`}
-                      aria-pressed={taskState === 'completed'}
-                      className="goaly-task-check"
-                      disabled={isBusy || (taskState === 'completed' && task.progress_mode === 'habit')}
-                      onClick={() => {
-                        if (oneTapReady) void quickComplete(task);
-                        else openCheckIn(task, 'done');
-                      }}
-                      type="button"
-                    >
+                    <div className="goaly-task-main-row">
+                      <div className="goaly-task-info">
+                        <strong>{task.title}</strong>
+                        <span>
+                          {task.goal_title} · {RECURRENCE_LABELS[task.recurrence_type]}
+                          {task.due_date ? ` · ${formatCompactDeadline(task.due_date)}` : ''}
+                        </span>
+                      </div>
+
                       {taskState === 'completed' ? (
-                        <CheckIcon className="size-4" />
-                      ) : taskState === 'skipped' ? (
-                        <span aria-hidden="true" className="h-0.5 w-3 rounded-full bg-current" />
-                      ) : null}
-                    </button>
-
-                    <div className="goaly-task-info">
-                      <strong>{task.title}</strong>
-                      <span>
-                        {task.goal_title} · {RECURRENCE_LABELS[task.recurrence_type]}
-                        {task.due_date ? ` · ${formatCompactDeadline(task.due_date)}` : ''}
-                      </span>
-                      {task.today_check_ins.length > 0 && (
-                        <div className="mt-2 flex flex-wrap gap-1.5">
-                          {task.today_check_ins.map((entry) => (
-                            <Badge
-                              key={entry.id}
-                              tone={
-                                entry.status === 'done'
-                                  ? 'success'
-                                  : entry.status === 'partial'
-                                    ? 'accent'
-                                    : 'warning'
-                              }
-                            >
-                              {statusLabel(entry.status)}
-                              {entry.value_delta !== null
-                                ? ` · +${formatMetricValue(entry.value_delta)} ${task.unit ?? ''}`
-                                : ''}
-                            </Badge>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="goaly-task-progress">
-                      {cumulativePct !== null && task.target_amount !== null ? (
-                        <>
-                          <div className="goaly-task-progress-label">
-                            <span>
-                              {formatMetricValue(task.today_total_delta)} /{' '}
-                              {formatMetricValue(task.target_amount)} {task.unit ?? ''}
-                            </span>
-                            <span>{cumulativePct}%</span>
-                          </div>
-                          <div
-                            aria-label={`${task.title} bugungi progressi`}
-                            aria-valuemax={100}
-                            aria-valuemin={0}
-                            aria-valuenow={cumulativePct}
-                            className="goaly-progress-track"
-                            role="progressbar"
-                          >
-                            <div
-                              className={`goaly-progress-fill ${taskState === 'completed' ? 'cyan' : 'orange'}`}
-                              style={cssVar('--progress', `${cumulativePct}%`)}
-                            />
-                          </div>
-                        </>
-                      ) : (
-                        <Badge
-                          tone={
-                            taskState === 'completed'
-                              ? 'success'
-                              : taskState === 'skipped'
-                                ? 'warning'
-                                : 'neutral'
-                          }
+                        <button
+                          aria-label={`${task.title} bajarilgan`}
+                          aria-pressed="true"
+                          className="goaly-task-done-circle"
+                          disabled={isBusy || task.progress_mode === 'habit'}
+                          onClick={() => openCheckIn(task, 'done')}
+                          type="button"
                         >
-                          {taskState === 'completed'
-                            ? 'Bajarildi'
-                            : taskState === 'skipped'
-                              ? 'O‘tkazib yuborildi'
-                              : 'Kutilmoqda'}
-                        </Badge>
+                          <CheckIcon className="size-5" />
+                        </button>
+                      ) : (
+                        <button
+                          className="goaly-task-pill-btn"
+                          disabled={isBusy}
+                          onClick={() => {
+                            if (oneTapReady) void quickComplete(task);
+                            else openCheckIn(task, 'done');
+                          }}
+                          type="button"
+                        >
+                          {isBusy
+                            ? '...'
+                            : oneTapReady
+                              ? task.progress_mode === 'cumulative' && remaining !== null
+                                ? `+${formatMetricValue(remaining)}${task.unit ? ` ${task.unit}` : ''}`
+                                : 'Belgilash'
+                              : 'Qayd'}
+                        </button>
                       )}
                     </div>
+
+                    {cumulativePct !== null && task.target_amount !== null && (
+                      <div className="goaly-task-progress">
+                        <div className="goaly-task-progress-label">
+                          <span>
+                            {formatMetricValue(task.today_total_delta)} /{' '}
+                            {formatMetricValue(task.target_amount)} {task.unit ?? ''}
+                          </span>
+                          <span>{cumulativePct}%</span>
+                        </div>
+                        <div
+                          aria-label={`${task.title} bugungi progressi`}
+                          aria-valuemax={100}
+                          aria-valuemin={0}
+                          aria-valuenow={cumulativePct}
+                          className="goaly-progress-track"
+                          role="progressbar"
+                        >
+                          <div
+                            className={`goaly-progress-fill ${taskState === 'completed' ? 'cyan' : 'purple'}`}
+                            style={cssVar('--progress', `${cumulativePct}%`)}
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {task.today_check_ins.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {task.today_check_ins.map((entry) => (
+                          <Badge
+                            key={entry.id}
+                            tone={
+                              entry.status === 'done'
+                                ? 'success'
+                                : entry.status === 'partial'
+                                  ? 'accent'
+                                  : 'warning'
+                            }
+                          >
+                            {statusLabel(entry.status)}
+                            {entry.value_delta !== null
+                              ? ` · +${formatMetricValue(entry.value_delta)} ${task.unit ?? ''}`
+                              : ''}
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
 
                     <div className="goaly-task-actions">
-                      {taskState !== 'completed' && oneTapReady && (
-                        <Button
-                          loading={isBusy}
-                          onClick={() => void quickComplete(task)}
-                          size="sm"
-                          variant="primary"
-                        >
-                          {task.progress_mode === 'cumulative' && remaining !== null
-                            ? `+${formatMetricValue(remaining)}${task.unit ? ` ${task.unit}` : ''}`
-                            : 'Bajarildi'}
-                        </Button>
-                      )}
-                      <Button
+                      <button
+                        className="goaly-link"
                         disabled={isBusy}
                         onClick={() => openCheckIn(task, 'done')}
-                        size="sm"
-                        variant="secondary"
+                        type="button"
                       >
-                        Qayd
-                      </Button>
+                        Batafsil qayd
+                      </button>
                       {taskState === 'pending' && (
-                        <Button
+                        <button
+                          className="goaly-link"
                           disabled={isBusy}
                           onClick={() => openCheckIn(task, 'skipped')}
-                          size="sm"
-                          variant="ghost"
+                          style={{ color: 'var(--goaly-muted)' }}
+                          type="button"
                         >
                           O‘tkazish
-                        </Button>
+                        </button>
                       )}
                     </div>
                   </article>

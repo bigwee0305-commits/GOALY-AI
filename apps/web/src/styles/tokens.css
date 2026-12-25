@@ -1,22 +1,25 @@
 /*
- * GOALY AI — Modern Gradient Design Tokens (Dark & Light)
+ * GOALY AI — Playful Habit Game Design Tokens (Light & Night)
  *
- * Centralized design tokens for surfaces, typography, brand gradients,
- * semantic status colors, radii, shadows, focus states, and Telegram Mini App
- * safe-area / viewport integration.
+ * Source of truth: Subframe "Direction 2 — Playful Habit Game".
+ * Sky canvas, chunky rounded tiles, apricot streak warmth, mint completion,
+ * lilac AI coach, and tactile 3D violet CTAs — with a cozy Night mode pair.
  */
 
 :root {
   /* Typography */
+  --goaly-font-display:
+    'Nunito', ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, BlinkMacSystemFont,
+    'Segoe UI', sans-serif;
   --goaly-font-sans:
-    'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    'Nunito Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
     'Helvetica Neue', Arial, sans-serif;
   --goaly-font-mono:
     ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New',
     monospace;
 
   /* Spacing & Layout */
-  --goaly-container-max: 72rem;
+  --goaly-container-max: 58rem;
   --goaly-safe-top: env(safe-area-inset-top, 0px);
   --goaly-safe-bottom: env(safe-area-inset-bottom, 0px);
   --goaly-safe-left: env(safe-area-inset-left, 0px);
@@ -24,145 +27,162 @@
   --goaly-viewport-height: 100dvh;
 
   /* Radii */
-  --goaly-radius-sm: 0.5rem;
-  --goaly-radius-md: 0.75rem;
-  --goaly-radius-lg: 1rem;
-  --goaly-radius-xl: 1.25rem;
+  --goaly-radius-sm: 14px;
+  --goaly-radius-md: 20px;
+  --goaly-radius-lg: 24px;
+  --goaly-radius-xl: 28px;
   --goaly-radius-full: 9999px;
 
   /* Motion */
   --goaly-duration-fast: 140ms;
-  --goaly-duration-normal: 200ms;
+  --goaly-duration-normal: 220ms;
   --goaly-ease-standard: cubic-bezier(0.2, 0, 0, 1);
 
-  /* Default (Dark) tokens so un-hydrated renders remain dark-safe */
-  color-scheme: dark;
-  --goaly-bg-canvas: #060b18;
-  --goaly-bg-ambient:
-    radial-gradient(60rem 34rem at 10% -10%, rgba(79, 70, 229, 0.22), transparent 60%),
-    radial-gradient(50rem 30rem at 92% -5%, rgba(124, 58, 237, 0.16), transparent 58%);
-  --goaly-bg-surface: rgba(15, 23, 42, 0.86);
-  --goaly-bg-surface-solid: #0f172a;
-  --goaly-bg-surface-elevated: #141f38;
-  --goaly-bg-surface-subtle: rgba(9, 15, 30, 0.78);
-  --goaly-bg-surface-hover: rgba(30, 41, 59, 0.75);
-  --goaly-bg-chrome: rgba(6, 11, 24, 0.88);
-  --goaly-bg-gradient-card:
-    linear-gradient(145deg, rgba(30, 27, 75, 0.72) 0%, rgba(15, 23, 42, 0.92) 60%, rgba(23, 37, 84, 0.62) 100%);
+  /* Signature Playful Habit Game Palette (Light default) */
+  color-scheme: light;
+  --goaly-sky: #e4f1fd;
+  --goaly-apricot: #ffcb8a;
+  --goaly-apricot-text: #1f2147;
+  --goaly-coral: #f4511e;
+  --goaly-mint: #a9e8c4;
+  --goaly-mint-text: #1f2147;
+  --goaly-lilac: #dcd2ff;
+  --goaly-lilac-text: #1f2147;
+  --goaly-violet-main: #5b3fe0;
+  --goaly-violet-lip: #4229b0;
 
-  --goaly-border-subtle: rgba(148, 163, 184, 0.14);
-  --goaly-border-default: rgba(148, 163, 184, 0.24);
-  --goaly-border-strong: rgba(129, 140, 248, 0.48);
+  --goaly-bg-canvas: #e4f1fd;
+  --goaly-bg-ambient: none;
+  --goaly-bg-surface: #ffffff;
+  --goaly-bg-surface-solid: #ffffff;
+  --goaly-bg-surface-elevated: #ffffff;
+  --goaly-bg-surface-subtle: #eff6fe;
+  --goaly-bg-surface-hover: #f5f9ff;
+  --goaly-bg-chrome: rgba(255, 255, 255, 0.96);
+  --goaly-bg-gradient-card: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
 
-  --goaly-text-primary: #f8fafc;
-  --goaly-text-secondary: #cbd5e1;
-  --goaly-text-muted: #94a3b8;
+  --goaly-border-subtle: rgba(31, 33, 71, 0.07);
+  --goaly-border-default: rgba(31, 33, 71, 0.12);
+  --goaly-border-strong: rgba(91, 63, 224, 0.36);
+
+  --goaly-text-primary: #1f2147;
+  --goaly-text-secondary: #434770;
+  --goaly-text-muted: #565a80;
   --goaly-text-inverse: #ffffff;
 
-  --goaly-accent-primary: #6366f1;
-  --goaly-accent-secondary: #8b5cf6;
-  --goaly-accent-tertiary: #3b82f6;
-  --goaly-accent-text: #a5b4fc;
-  --goaly-accent-soft: rgba(99, 102, 241, 0.16);
-  --goaly-accent-border: rgba(129, 140, 248, 0.34);
+  --goaly-accent-primary: #5b3fe0;
+  --goaly-accent-secondary: #7456f2;
+  --goaly-accent-tertiary: #3788f5;
+  --goaly-accent-text: #5b3fe0;
+  --goaly-accent-soft: #eae5ff;
+  --goaly-accent-border: rgba(91, 63, 224, 0.24);
 
-  --goaly-gradient-brand: linear-gradient(135deg, #4f46e5 0%, #7c3aed 55%, #2563eb 100%);
-  --goaly-gradient-brand-hover: linear-gradient(135deg, #6366f1 0%, #8b5cf6 55%, #3b82f6 100%);
-  --goaly-gradient-progress: linear-gradient(90deg, #6366f1 0%, #8b5cf6 55%, #38bdf8 100%);
+  --goaly-gradient-brand: linear-gradient(180deg, #6449e8 0%, #5b3fe0 100%);
+  --goaly-gradient-brand-hover: linear-gradient(180deg, #6f55ef 0%, #5135d6 100%);
+  --goaly-gradient-progress: linear-gradient(90deg, #5b3fe0 0%, #7d62ff 100%);
 
-  --goaly-success-solid: #10b981;
-  --goaly-success-text: #6ee7b7;
-  --goaly-success-soft: rgba(16, 185, 129, 0.14);
-  --goaly-success-border: rgba(52, 211, 153, 0.3);
+  --goaly-success-solid: #16a361;
+  --goaly-success-text: #0f5c39;
+  --goaly-success-soft: #a9e8c4;
+  --goaly-success-border: rgba(22, 163, 97, 0.28);
 
-  --goaly-warning-solid: #f59e0b;
-  --goaly-warning-text: #fde68a;
-  --goaly-warning-soft: rgba(245, 158, 11, 0.14);
-  --goaly-warning-border: rgba(251, 191, 36, 0.32);
+  --goaly-warning-solid: #f4511e;
+  --goaly-warning-text: #7c2d12;
+  --goaly-warning-soft: #ffcb8a;
+  --goaly-warning-border: rgba(244, 81, 30, 0.28);
 
   --goaly-danger-solid: #e11d48;
-  --goaly-danger-text: #fda4af;
-  --goaly-danger-soft: rgba(244, 63, 94, 0.14);
-  --goaly-danger-border: rgba(251, 113, 133, 0.34);
+  --goaly-danger-text: #9f1239;
+  --goaly-danger-soft: #ffe4ea;
+  --goaly-danger-border: rgba(225, 29, 72, 0.24);
 
-  --goaly-info-solid: #0284c7;
-  --goaly-info-text: #7dd3fc;
-  --goaly-info-soft: rgba(56, 189, 248, 0.14);
-  --goaly-info-border: rgba(56, 189, 248, 0.32);
+  --goaly-info-solid: #2563eb;
+  --goaly-info-text: #1e40af;
+  --goaly-info-soft: #dbeafe;
+  --goaly-info-border: rgba(37, 99, 235, 0.24);
 
-  --goaly-progress-track: rgba(30, 41, 59, 0.9);
-  --goaly-focus-ring: #818cf8;
-  --goaly-focus-ring-soft: rgba(129, 140, 248, 0.28);
+  --goaly-progress-track: #e4f1fd;
+  --goaly-focus-ring: #5b3fe0;
+  --goaly-focus-ring-soft: rgba(91, 63, 224, 0.22);
 
-  --goaly-shadow-sm: 0 1px 2px rgba(2, 6, 23, 0.45);
-  --goaly-shadow-md: 0 8px 24px -6px rgba(2, 6, 23, 0.65), 0 2px 6px rgba(2, 6, 23, 0.4);
-  --goaly-shadow-brand: 0 10px 26px -8px rgba(99, 102, 241, 0.55);
-}
-
-:root[data-theme='dark'] {
-  color-scheme: dark;
+  --goaly-shadow-sm: 0 2px 8px rgba(31, 33, 71, 0.05);
+  --goaly-shadow-md: 0 10px 26px -10px rgba(31, 33, 71, 0.12), 0 2px 6px rgba(31, 33, 71, 0.04);
+  --goaly-shadow-brand: 0 8px 20px -6px rgba(91, 63, 224, 0.42);
 }
 
 :root[data-theme='light'] {
   color-scheme: light;
-  --goaly-bg-canvas: #f8fafc;
-  --goaly-bg-ambient:
-    radial-gradient(56rem 30rem at 8% -12%, rgba(99, 102, 241, 0.10), transparent 58%),
-    radial-gradient(48rem 26rem at 92% -8%, rgba(139, 92, 246, 0.08), transparent 56%);
-  --goaly-bg-surface: #ffffff;
-  --goaly-bg-surface-solid: #ffffff;
-  --goaly-bg-surface-elevated: #ffffff;
-  --goaly-bg-surface-subtle: #f1f5f9;
-  --goaly-bg-surface-hover: #eef2ff;
-  --goaly-bg-chrome: rgba(255, 255, 255, 0.90);
-  --goaly-bg-gradient-card:
-    linear-gradient(145deg, rgba(238, 242, 255, 0.92) 0%, #ffffff 58%, rgba(245, 243, 255, 0.88) 100%);
+}
 
-  --goaly-border-subtle: rgba(15, 23, 42, 0.08);
-  --goaly-border-default: rgba(15, 23, 42, 0.14);
-  --goaly-border-strong: rgba(79, 70, 229, 0.36);
+/* Cozy Playful Habit Game — Night Mode */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --goaly-sky: #1a2042;
+  --goaly-apricot: #442b21;
+  --goaly-apricot-text: #ffeed9;
+  --goaly-coral: #ff6e40;
+  --goaly-mint: #173d33;
+  --goaly-mint-text: #d7fbe7;
+  --goaly-lilac: #2b2358;
+  --goaly-lilac-text: #f3efff;
+  --goaly-violet-main: #6d52f5;
+  --goaly-violet-lip: #452bc0;
 
-  --goaly-text-primary: #0f172a;
-  --goaly-text-secondary: #334155;
-  --goaly-text-muted: #475569;
+  --goaly-bg-canvas: #12152e;
+  --goaly-bg-ambient: none;
+  --goaly-bg-surface: #1c2042;
+  --goaly-bg-surface-solid: #1c2042;
+  --goaly-bg-surface-elevated: #232852;
+  --goaly-bg-surface-subtle: #161a38;
+  --goaly-bg-surface-hover: #262c59;
+  --goaly-bg-chrome: rgba(24, 28, 58, 0.96);
+  --goaly-bg-gradient-card: linear-gradient(180deg, #21264f 0%, #1c2042 100%);
+
+  --goaly-border-subtle: rgba(212, 220, 255, 0.09);
+  --goaly-border-default: rgba(212, 220, 255, 0.15);
+  --goaly-border-strong: rgba(139, 118, 255, 0.46);
+
+  --goaly-text-primary: #f5f7ff;
+  --goaly-text-secondary: #c5cceb;
+  --goaly-text-muted: #949ec7;
   --goaly-text-inverse: #ffffff;
 
-  --goaly-accent-primary: #4f46e5;
-  --goaly-accent-secondary: #7c3aed;
-  --goaly-accent-tertiary: #2563eb;
-  --goaly-accent-text: #4338ca;
-  --goaly-accent-soft: rgba(79, 70, 229, 0.10);
-  --goaly-accent-border: rgba(79, 70, 229, 0.24);
+  --goaly-accent-primary: #6d52f5;
+  --goaly-accent-secondary: #8c74ff;
+  --goaly-accent-tertiary: #4ea1ff;
+  --goaly-accent-text: #b7a8ff;
+  --goaly-accent-soft: rgba(109, 82, 245, 0.22);
+  --goaly-accent-border: rgba(139, 118, 255, 0.36);
 
-  --goaly-gradient-brand: linear-gradient(135deg, #4f46e5 0%, #6d28d9 60%, #2563eb 100%);
-  --goaly-gradient-brand-hover: linear-gradient(135deg, #4338ca 0%, #5b21b6 60%, #1d4ed8 100%);
-  --goaly-gradient-progress: linear-gradient(90deg, #4f46e5 0%, #7c3aed 60%, #2563eb 100%);
+  --goaly-gradient-brand: linear-gradient(180deg, #775cff 0%, #6d52f5 100%);
+  --goaly-gradient-brand-hover: linear-gradient(180deg, #856cff 0%, #6146eb 100%);
+  --goaly-gradient-progress: linear-gradient(90deg, #6d52f5 0%, #9b85ff 100%);
 
-  --goaly-success-solid: #059669;
-  --goaly-success-text: #047857;
-  --goaly-success-soft: rgba(16, 185, 129, 0.12);
-  --goaly-success-border: rgba(5, 150, 105, 0.28);
+  --goaly-success-solid: #2cd48b;
+  --goaly-success-text: #8df5c3;
+  --goaly-success-soft: rgba(44, 212, 139, 0.18);
+  --goaly-success-border: rgba(44, 212, 139, 0.34);
 
-  --goaly-warning-solid: #d97706;
-  --goaly-warning-text: #92400e;
-  --goaly-warning-soft: rgba(245, 158, 11, 0.14);
-  --goaly-warning-border: rgba(217, 119, 6, 0.30);
+  --goaly-warning-solid: #ff8c42;
+  --goaly-warning-text: #ffd0a6;
+  --goaly-warning-soft: rgba(255, 140, 66, 0.18);
+  --goaly-warning-border: rgba(255, 140, 66, 0.36);
 
-  --goaly-danger-solid: #e11d48;
-  --goaly-danger-text: #be123c;
-  --goaly-danger-soft: rgba(244, 63, 94, 0.10);
-  --goaly-danger-border: rgba(225, 29, 72, 0.26);
+  --goaly-danger-solid: #fb7185;
+  --goaly-danger-text: #fda4af;
+  --goaly-danger-soft: rgba(244, 63, 94, 0.18);
+  --goaly-danger-border: rgba(251, 113, 133, 0.34);
 
-  --goaly-info-solid: #0284c7;
-  --goaly-info-text: #0369a1;
-  --goaly-info-soft: rgba(14, 165, 233, 0.12);
-  --goaly-info-border: rgba(2, 132, 199, 0.26);
+  --goaly-info-solid: #38bdf8;
+  --goaly-info-text: #7dd3fc;
+  --goaly-info-soft: rgba(56, 189, 248, 0.16);
+  --goaly-info-border: rgba(56, 189, 248, 0.32);
 
-  --goaly-progress-track: #e2e8f0;
-  --goaly-focus-ring: #4f46e5;
-  --goaly-focus-ring-soft: rgba(79, 70, 229, 0.22);
+  --goaly-progress-track: #2a305e;
+  --goaly-focus-ring: #8c74ff;
+  --goaly-focus-ring-soft: rgba(140, 116, 255, 0.3);
 
-  --goaly-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
-  --goaly-shadow-md: 0 10px 24px -10px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.05);
-  --goaly-shadow-brand: 0 10px 24px -8px rgba(79, 70, 229, 0.42);
+  --goaly-shadow-sm: 0 2px 8px rgba(4, 6, 18, 0.32);
+  --goaly-shadow-md: 0 12px 28px -8px rgba(4, 6, 18, 0.55);
+  --goaly-shadow-brand: 0 8px 22px -6px rgba(109, 82, 245, 0.48);
 }

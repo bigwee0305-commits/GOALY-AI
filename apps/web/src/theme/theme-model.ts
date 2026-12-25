@@ -102,7 +102,7 @@ export function resolveTheme({
 }
 
 export function getTelegramCanvasColor(resolvedTheme: ResolvedTheme): string {
-  return resolvedTheme === 'light' ? '#f4f5fc' : '#090e24';
+  return resolvedTheme === 'light' ? '#e4f1fd' : '#12152e';
 }
 
 export function applyThemeToDocument(

@@ -334,8 +334,32 @@ export function StatisticsScreen({ mode }: { mode: ApiMode }) {
       {viewState === 'ready' && stats && (
         <>
           <div className="goaly-kpi-grid">
-            <div className="goaly-kpi-card">
+            <div className="goaly-kpi-card goaly-kpi-apricot">
               <span aria-hidden="true" className="goaly-stat-icon orange">
+                <FlameIcon className="size-5" />
+              </span>
+              <div>
+                <p className="goaly-kpi-label">Joriy seriya</p>
+                <p className="goaly-kpi-value">{stats.streak.current_days} kun</p>
+                <p className="goaly-kpi-note">Eng uzun: {stats.streak.longest_days} kun</p>
+              </div>
+            </div>
+
+            <div className="goaly-kpi-card goaly-kpi-mint">
+              <span aria-hidden="true" className="goaly-stat-icon cyan">
+                <CheckCircleIcon className="size-5" />
+              </span>
+              <div>
+                <p className="goaly-kpi-label">Bugungi natija</p>
+                <p className="goaly-kpi-value">{formatPercent(stats.today.completion_rate)}</p>
+                <p className="goaly-kpi-note">
+                  {stats.today.completed} / {stats.today.total} vazifa
+                </p>
+              </div>
+            </div>
+
+            <div className="goaly-kpi-card goaly-kpi-lilac">
+              <span aria-hidden="true" className="goaly-stat-icon purple">
                 <TargetIcon className="size-5" />
               </span>
               <div>
@@ -351,30 +375,6 @@ export function StatisticsScreen({ mode }: { mode: ApiMode }) {
               <div>
                 <p className="goaly-kpi-label">Yakunlangan</p>
                 <p className="goaly-kpi-value">{stats.completed_goals_count}</p>
-              </div>
-            </div>
-
-            <div className="goaly-kpi-card">
-              <span aria-hidden="true" className="goaly-stat-icon cyan">
-                <CheckCircleIcon className="size-5" />
-              </span>
-              <div>
-                <p className="goaly-kpi-label">Bugungi natija</p>
-                <p className="goaly-kpi-value">{formatPercent(stats.today.completion_rate)}</p>
-                <p className="goaly-kpi-note">
-                  {stats.today.completed} / {stats.today.total} vazifa
-                </p>
-              </div>
-            </div>
-
-            <div className="goaly-kpi-card">
-              <span aria-hidden="true" className="goaly-stat-icon orange">
-                <FlameIcon className="size-5" />
-              </span>
-              <div>
-                <p className="goaly-kpi-label">Joriy seriya</p>
-                <p className="goaly-kpi-value">{stats.streak.current_days} kun</p>
-                <p className="goaly-kpi-note">Eng uzun: {stats.streak.longest_days} kun</p>
               </div>
             </div>
           </div>

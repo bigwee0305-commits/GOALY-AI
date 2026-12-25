@@ -13,12 +13,17 @@
   body {
     min-height: var(--goaly-viewport-height);
     background-color: var(--goaly-bg-canvas);
-    background-image: var(--goaly-bg-ambient);
-    background-attachment: fixed;
     color: var(--goaly-text-primary);
     transition:
       background-color var(--goaly-duration-normal) var(--goaly-ease-standard),
       color var(--goaly-duration-normal) var(--goaly-ease-standard);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--goaly-font-display);
   }
 
   button:focus-visible,
@@ -43,20 +48,32 @@
   }
 }
 
+/* Tactile 3D playful primary button */
 .goaly-btn-primary {
-  background-image: var(--goaly-gradient-brand);
-  color: var(--goaly-text-inverse);
+  font-family: var(--goaly-font-display);
+  font-weight: 800;
+  background-color: var(--goaly-violet-main);
+  color: #ffffff;
+  border: 0;
+  border-bottom: 4px solid var(--goaly-violet-lip);
   box-shadow: var(--goaly-shadow-brand);
 }
 
 .goaly-btn-primary:hover:not(:disabled) {
-  background-image: var(--goaly-gradient-brand-hover);
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.goaly-btn-primary:active:not(:disabled) {
+  transform: translateY(2px);
+  border-bottom-width: 2px;
 }
 
 .goaly-brand-emblem {
-  background-image: var(--goaly-gradient-brand);
-  color: var(--goaly-text-inverse);
-  box-shadow: var(--goaly-shadow-brand);
+  font-family: var(--goaly-font-display);
+  background-color: var(--goaly-violet-main);
+  color: #ffffff;
+  border-bottom: 3px solid var(--goaly-violet-lip);
 }
 
 .goaly-surface-gradient {

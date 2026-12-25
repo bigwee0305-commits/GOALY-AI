@@ -6,12 +6,8 @@ import { api } from '../api/index.js';
 import type { AppScreen } from '../app-model.js';
 import {
   ArrowRightIcon,
-  CalendarIcon,
-  CheckCircleIcon,
   CheckIcon,
   CheckListIcon,
-  FlameIcon,
-  GoalCategoryIcon,
   PlusIcon,
   RefreshIcon,
   SparklesIcon,
@@ -19,7 +15,6 @@ import {
 } from '../components/icons.js';
 import { useToast } from '../components/Toast.js';
 import {
-  Badge,
   Button,
   clampProgress,
   DemoLabel,
@@ -31,23 +26,18 @@ import {
 import { hapticNotification } from '../session/telegram-runtime.js';
 import { createRequestSequence, createSubmissionGuard } from './goals-model.js';
 import {
-  buildCategoryProgress,
   buildTaskCheckInPayload,
   buildWeeklyOverview,
   canOneTapCompleteTask,
   computeDailyProgress,
-  computeHeroRings,
   formatCompactDeadline,
-  formatDaysRemaining,
   formatMetricValue,
   formatUzbekDate,
   getHomeViewState,
   getLocalIsoDate,
   getRemainingTaskAmount,
-  getStreakBadgeLabel,
   getTimeGreeting,
   GOAL_TYPE_ACCENTS,
-  GOAL_TYPE_LABELS,
   RECURRENCE_LABELS,
   selectActiveGoals,
   type HomeDashboardData,
@@ -82,55 +72,33 @@ function cssVar(name: string, value: string | number): CSSProperties {
 function DashboardSkeleton() {
   return (
     <div aria-label="Bosh sahifa yuklanmoqda" className="goaly-dashboard-grid" role="status">
-      <div className="goaly-card goaly-progress-hero">
-        <Skeleton className="mx-auto size-40 rounded-full sm:size-48" />
-        <div className="space-y-4">
-          <Skeleton className="h-14 w-full" />
-          <Skeleton className="h-14 w-full" />
-          <Skeleton className="h-14 w-full" />
-        </div>
-      </div>
-
-      <div className="goaly-card goaly-streak-card">
-        <Skeleton className="h-6 w-40" />
-        <Skeleton className="mt-5 h-16 w-full" />
-        <div className="mt-6 grid grid-cols-7 gap-2">
+      <div className="goaly-card">
+        <Skeleton className="h-24 w-full rounded-3xl" />
+        <div className="mt-5 grid grid-cols-7 gap-2">
           {Array.from({ length: 7 }, (_, idx) => (
-            <Skeleton className="h-12 w-full rounded-full" key={idx} />
+            <Skeleton className="h-10 w-full rounded-full" key={idx} />
           ))}
         </div>
       </div>
 
-      <div className="goaly-card goaly-category-card">
-        <Skeleton className="h-6 w-48" />
-        <div className="mt-5 space-y-4">
-          <Skeleton className="h-9 w-full" />
-          <Skeleton className="h-9 w-full" />
-          <Skeleton className="h-9 w-full" />
-        </div>
+      <div className="space-y-3">
+        <Skeleton className="h-6 w-44" />
+        <Skeleton className="h-20 w-full rounded-3xl" />
+        <Skeleton className="h-20 w-full rounded-3xl" />
+        <Skeleton className="h-20 w-full rounded-3xl" />
       </div>
 
-      <div className="goaly-card goaly-weekly-card">
-        <Skeleton className="h-6 w-40" />
-        <Skeleton className="mt-5 h-40 w-full" />
-      </div>
-
-      <section className="goaly-section">
-        <Skeleton className="mb-3 h-7 w-44" />
-        <div className="space-y-3">
-          <Skeleton className="h-20 w-full" />
-          <Skeleton className="h-20 w-full" />
-        </div>
-      </section>
+      <Skeleton className="h-44 w-full rounded-3xl" />
+      <Skeleton className="h-52 w-full rounded-3xl" />
     </div>
   );
 }
 
 /* -------------------------------------------------------------------------- */
-/* Today's Task Row                                                           */
+/* Playful Today Task Tile                                                    */
 /* -------------------------------------------------------------------------- */
 
-function TodayTaskRow({
+function TodayTaskTile({
   task,
   busy,
   expanded,
@@ -181,7 +149,7 @@ function TodayTaskRow({
     if (error) setFieldError(error);
   }
 
-  function handleCheckClick() {
+  function handlePrimaryTap() {
     if (busy) return;
     if (taskState === 'completed') {
       if (task.progress_mode !== 'habit') onToggleExpand(expanded ? null : task.id);
@@ -194,138 +162,104 @@ function TodayTaskRow({
     }
   }
 
-  const checkLabel =
+  const subtitle =
     taskState === 'completed'
-      ? `${task.title} bajarilgan`
-      : oneTapReady
-        ? `${task.title} vazifasini bajarilgan deb belgilash`
-        : `${task.title} uchun qiymat kiritish`;
+      ? cumulativePercent !== null && task.target_amount !== null
+        ? `Bajarildi · ${formatMetricValue(task.today_total_delta)} / ${formatMetricValue(task.target_amount)}${task.unit ? ` ${task.unit}` : ''}`
+        : 'Bajarildi'
+      : taskState === 'skipped'
+        ? 'Bugun o‘tkazib yuborildi'
+        : `${task.goal_title} · ${RECURRENCE_LABELS[task.recurrence_type]}${
+            task.progress_mode === 'cumulative' && task.target_amount !== null
+              ? ` · ${formatMetricValue(task.today_total_delta)}/${formatMetricValue(task.target_amount)}${task.unit ? ` ${task.unit}` : ''}`
+              : ''
+          }`;
 
   return (
     <article
       className={`goaly-task ${taskState === 'completed' ? 'completed' : taskState === 'skipped' ? 'skipped' : ''}`}
     >
-      <button
-        aria-label={checkLabel}
-        aria-pressed={taskState === 'completed'}
-        className="goaly-task-check"
-        disabled={busy || (taskState === 'completed' && task.progress_mode === 'habit')}
-        onClick={handleCheckClick}
-        title={checkLabel}
-        type="button"
-      >
+      <div className="goaly-task-main-row">
+        <div className="goaly-task-info">
+          <strong>{task.title}</strong>
+          <span>{subtitle}</span>
+        </div>
+
         {taskState === 'completed' ? (
-          <CheckIcon className="size-4" />
-        ) : taskState === 'skipped' ? (
-          <span aria-hidden="true" className="h-0.5 w-3 rounded-full bg-current" />
-        ) : null}
-      </button>
-
-      <div className="goaly-task-info">
-        <strong>{task.title}</strong>
-        <span>
-          {task.goal_title} · {RECURRENCE_LABELS[task.recurrence_type]}
-          {task.is_overdue ? ' · Muddati o‘tgan' : ''}
-          {task.due_date ? ` · ${formatCompactDeadline(task.due_date)}` : ''}
-        </span>
-      </div>
-
-      <div className="goaly-task-progress">
-        {cumulativePercent !== null && task.target_amount !== null ? (
-          <>
-            <div className="goaly-task-progress-label">
-              <span>
-                {formatMetricValue(task.today_total_delta)} / {formatMetricValue(task.target_amount)}
-                {task.unit ? ` ${task.unit}` : ''}
-              </span>
-              <span>{cumulativePercent}%</span>
-            </div>
-            <div
-              aria-label={`${task.title} bugungi progressi`}
-              aria-valuemax={100}
-              aria-valuemin={0}
-              aria-valuenow={cumulativePercent}
-              className="goaly-progress-track"
-              role="progressbar"
-            >
-              <div
-                className={`goaly-progress-fill ${taskState === 'completed' ? 'cyan' : 'orange'}`}
-                style={cssVar('--progress', `${cumulativePercent}%`)}
-              />
-            </div>
-          </>
+          <button
+            aria-label={
+              task.progress_mode !== 'habit'
+                ? `${task.title} bajarilgan. Qo‘shimcha qiymat kiritish`
+                : `${task.title} bajarilgan`
+            }
+            className="goaly-task-done-circle"
+            disabled={busy || task.progress_mode === 'habit'}
+            onClick={handlePrimaryTap}
+            title={task.progress_mode !== 'habit' ? 'Qo‘shimcha qayd' : 'Bajarildi'}
+            type="button"
+          >
+            <CheckIcon className="size-5" />
+          </button>
         ) : (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Badge
-              tone={
-                taskState === 'completed'
-                  ? 'success'
-                  : taskState === 'skipped'
-                    ? 'warning'
-                    : 'neutral'
-              }
-            >
-              {taskState === 'completed'
-                ? 'Bajarildi'
-                : taskState === 'skipped'
-                  ? 'O‘tkazildi'
-                  : 'Kutilmoqda'}
-            </Badge>
-            {task.today_check_ins.length > 0 &&
-              task.today_check_ins.at(-1)?.recorded_value !== null && (
-                <Badge tone="info">
-                  {formatMetricValue(task.today_check_ins.at(-1)!.recorded_value!)}
-                  {task.unit ? ` ${task.unit}` : ''}
-                </Badge>
-              )}
-          </div>
-        )}
-      </div>
-
-      <div className="goaly-task-actions">
-        {taskState !== 'completed' && oneTapReady && (
-          <Button
+          <button
+            className="goaly-task-pill-btn"
             disabled={busy}
-            loading={busy}
-            onClick={() => void onQuickSubmit(task, 'done')}
-            size="sm"
-            variant="primary"
+            onClick={handlePrimaryTap}
+            type="button"
           >
-            {task.progress_mode === 'cumulative' && remaining !== null
-              ? `+${formatMetricValue(remaining)}${task.unit ? ` ${task.unit}` : ''}`
-              : 'Bajarildi'}
-          </Button>
-        )}
-
-        {task.progress_mode !== 'habit' && (
-          <Button
-            aria-expanded={expanded}
-            disabled={busy}
-            onClick={() => onToggleExpand(expanded ? null : task.id)}
-            size="sm"
-            variant={taskState !== 'completed' && !oneTapReady ? 'primary' : 'secondary'}
-          >
-            {expanded
-              ? 'Yopish'
-              : taskState === 'completed'
-                ? '+ Qayd'
+            {busy
+              ? '...'
+              : oneTapReady
+                ? task.progress_mode === 'cumulative' && remaining !== null
+                  ? `+${formatMetricValue(remaining)}${task.unit ? ` ${task.unit}` : ''}`
+                  : 'Belgilash'
                 : task.progress_mode === 'measurement'
                   ? 'O‘lchov'
-                  : 'Qiymat'}
-          </Button>
-        )}
-
-        {taskState === 'pending' && (
-          <Button
-            disabled={busy}
-            onClick={() => void onQuickSubmit(task, 'skipped')}
-            size="sm"
-            variant="ghost"
-          >
-            O‘tkazish
-          </Button>
+                  : 'Kiritish'}
+          </button>
         )}
       </div>
+
+      {taskState !== 'completed' && cumulativePercent !== null && cumulativePercent > 0 && (
+        <div
+          aria-label={`${task.title} bugungi progressi`}
+          aria-valuemax={100}
+          aria-valuemin={0}
+          aria-valuenow={cumulativePercent}
+          className="goaly-progress-track"
+          role="progressbar"
+        >
+          <div
+            className="goaly-progress-fill purple"
+            style={cssVar('--progress', `${cumulativePercent}%`)}
+          />
+        </div>
+      )}
+
+      {taskState === 'pending' && (
+        <div className="goaly-task-actions">
+          {task.progress_mode !== 'habit' && oneTapReady && (
+            <button
+              aria-expanded={expanded}
+              className="goaly-link"
+              disabled={busy}
+              onClick={() => onToggleExpand(expanded ? null : task.id)}
+              type="button"
+            >
+              {expanded ? 'Yopish' : 'Boshqa qiymat'}
+            </button>
+          )}
+          <button
+            className="goaly-link"
+            disabled={busy}
+            onClick={() => void onQuickSubmit(task, 'skipped')}
+            style={{ color: 'var(--goaly-muted)' }}
+            type="button"
+          >
+            O‘tkazish
+          </button>
+        </div>
+      )}
 
       {expanded && task.progress_mode !== 'habit' && (
         <form
@@ -335,7 +269,7 @@ function TodayTaskRow({
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end">
             <div className="min-w-0 flex-1">
               <label
-                className="mb-1 block text-xs font-medium text-[var(--goaly-text-secondary)]"
+                className="mb-1 block text-xs font-bold text-[var(--goaly-text-secondary)]"
                 htmlFor={`home-task-val-${task.id}`}
               >
                 {task.progress_mode === 'measurement'
@@ -362,16 +296,16 @@ function TodayTaskRow({
             {task.progress_mode === 'cumulative' && (
               <div
                 aria-label="Qayd holati"
-                className="inline-flex h-11 shrink-0 items-center rounded-xl border border-[var(--goaly-border)] bg-[var(--goaly-bg-secondary)] p-1"
+                className="inline-flex h-11 shrink-0 items-center rounded-xl bg-[var(--goaly-bg-secondary)] p-1"
                 role="group"
               >
                 {(['done', 'partial'] as const).map((option) => (
                   <button
                     aria-pressed={draftStatus === option}
-                    className={`h-full rounded-lg px-2.5 text-xs font-semibold transition-colors ${
+                    className={`h-full rounded-lg px-3 text-xs font-bold transition-colors ${
                       draftStatus === option
-                        ? 'bg-[var(--goaly-accent-soft)] text-[var(--goaly-accent-text)]'
-                        : 'text-[var(--goaly-muted)] hover:text-[var(--goaly-text)]'
+                        ? 'bg-[var(--goaly-violet-main)] text-white'
+                        : 'text-[var(--goaly-muted)]'
                     }`}
                     key={option}
                     onClick={() => setDraftStatus(option)}
@@ -410,7 +344,7 @@ function TodayTaskRow({
 }
 
 /* -------------------------------------------------------------------------- */
-/* HomeScreen                                                                 */
+/* HomeScreen — Direction 2: Playful Habit Game                               */
 /* -------------------------------------------------------------------------- */
 
 export function HomeScreen({
@@ -491,7 +425,7 @@ export function HomeScreen({
     data?.todayTasks.timezone ?? data?.stats.timezone ?? timezone ?? 'Asia/Tashkent';
   const todayIsoDate = data?.todayTasks.date ?? getLocalIsoDate(effectiveTimezone);
   const greeting = getTimeGreeting(effectiveTimezone);
-  const displayName = firstName.trim() || 'foydalanuvchi';
+  const displayName = firstName.trim() || 'do‘stim';
   const formattedDate = formatUzbekDate(todayIsoDate);
 
   async function loadCoachAdvice() {
@@ -541,7 +475,7 @@ export function HomeScreen({
         const msg =
           status === 'skipped'
             ? `“${task.title}” bugun uchun o‘tkazib yuborildi.`
-            : `“${task.title}” uchun progress saqlandi.`;
+            : `“${task.title}” bajarildi!`;
         setNotice(msg);
         hapticNotification('success');
         showToast(msg, status === 'skipped' ? 'info' : 'success');
@@ -564,60 +498,55 @@ export function HomeScreen({
   const activeGoals = data ? selectActiveGoals(data.goals) : [];
   const visibleGoals = activeGoals.slice(0, MAX_VISIBLE_GOALS);
   const weekly = data ? buildWeeklyOverview(data.stats.daily_series, todayIsoDate) : null;
-  const categories = data ? buildCategoryProgress(data.goals) : [];
-  const rings = daily && weekly ? computeHeroRings(activeGoals, daily, weekly) : null;
-  const streakBadge = data ? getStreakBadgeLabel(data.stats.streak.current_days) : null;
 
-  const greetingSubtitle = !data || !daily
-    ? 'Bugungi qadamlaringizni rejalashtiring va maqsadlaringiz sari izchil harakat qiling.'
-    : daily.total > 0 && daily.allDone
-      ? 'Bugungi barcha vazifalar bajarildi — izchil sur’atingizni davom ettiring!'
-      : daily.total > 0
-        ? `Bugun ${daily.remaining} ta vazifa qoldi. Kichik qadamlar katta natijalarga olib boradi.`
-        : data.goals.length > 0
-          ? 'Bugun rejalashtirilgan vazifa yo‘q. Faol maqsadlaringiz holatini kuzating.'
-          : 'Birinchi maqsadingizni yaratib, shaxsiy rivojlanish rejangizni boshlang.';
+  const defaultCoachTitle =
+    daily && daily.total > 0 && daily.allDone
+      ? `Barakalla, ${displayName}!`
+      : `Zo‘r ketyapsan, ${displayName}!`;
+
+  const defaultCoachSubtitle =
+    !daily || daily.total === 0
+      ? 'Yangi maqsad qo‘shing — birga kundalik odatlarni boshlaymiz.'
+      : daily.allDone
+        ? 'Bugungi barcha vazifalar bajarildi. Seriyangiz mustahkam!'
+        : `Yana ${daily.remaining} ta vazifa qoldi.`;
 
   return (
     <div>
-      {/* 2. Greeting Banner */}
-      <section aria-label="Salomlashish" className="goaly-greeting">
-        <div className="goaly-greeting-content">
-          <div className="goaly-greeting-meta">
-            <span className="goaly-greeting-date">
-              <CalendarIcon />
+      {/* 1. Greeting & Tactile 3D CTA */}
+      <section aria-label="Salomlashish" className="goaly-playful-hero">
+        <div className="goaly-playful-hero-top">
+          <div>
+            <h1>
+              {greeting}, {displayName}!
+            </h1>
+            <p className="goaly-playful-date">
               <span>{formattedDate}</span>
-            </span>
-            {isDemoMode(mode) && <DemoLabel>Demo rejimi</DemoLabel>}
+              {isDemoMode(mode) && <DemoLabel>Demo</DemoLabel>}
+            </p>
           </div>
-          <h1>
-            {greeting}, {displayName}!
-          </h1>
-          <p>{greetingSubtitle}</p>
-        </div>
-
-        <div className="goaly-greeting-actions">
           <button
-            className="goaly-greeting-cta"
-            onClick={() => (onOpenAiGoal ? onOpenAiGoal() : onCreateGoal ? onCreateGoal() : onNavigate('goals'))}
-            type="button"
-          >
-            <SparklesIcon />
-            <span>AI bilan maqsad</span>
-          </button>
-          <button
-            aria-label="Bosh sahifa ma’lumotlarini yangilash"
-            className="goaly-greeting-refresh"
+            aria-label="Ma’lumotlarni yangilash"
+            className="goaly-refresh-pill"
             disabled={loading || refreshing}
             onClick={() => void loadDashboard({ silent: Boolean(data) })}
             type="button"
           >
             <RefreshIcon spinning={refreshing} />
-            <span>{refreshing ? 'Yangilanmoqda…' : 'Yangilash'}</span>
+            <span>{refreshing ? '...' : 'Yangilash'}</span>
           </button>
         </div>
 
-        <div aria-hidden="true" className="goaly-greeting-decoration" />
+        <button
+          className="goaly-playful-cta"
+          onClick={() =>
+            onOpenAiGoal ? onOpenAiGoal() : onCreateGoal ? onCreateGoal() : onNavigate('goals')
+          }
+          type="button"
+        >
+          <SparklesIcon className="size-5" />
+          <span>AI bilan maqsad</span>
+        </button>
       </section>
 
       {notice && (
@@ -625,7 +554,7 @@ export function HomeScreen({
           <div className="flex items-center justify-between gap-3">
             <span>{notice}</span>
             <button
-              className="shrink-0 text-xs font-semibold underline underline-offset-2"
+              className="shrink-0 text-xs font-bold underline underline-offset-2"
               onClick={() => setNotice('')}
               type="button"
             >
@@ -636,7 +565,7 @@ export function HomeScreen({
       )}
 
       {error && data && (
-        <StatusBanner className="mb-4" title="Ma’lumotlarni yangilashda xatolik" tone="danger">
+        <StatusBanner className="mb-4" title="Yangilashda xatolik" tone="danger">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span>{error}</span>
             <Button
@@ -668,186 +597,268 @@ export function HomeScreen({
         </div>
       )}
 
-      {viewState === 'ready' && data && daily && weekly && rings && streakBadge && (
+      {viewState === 'ready' && data && daily && weekly && (
         <div className="goaly-dashboard-grid">
-          {/* 3. Overall Progress Hero */}
-          <section aria-label="Umumiy progress" className="goaly-card goaly-progress-hero">
-            <div
-              aria-label={`Umumiy progress ${rings.overallPercent}%, haftalik izchillik ${rings.weeklyPercent}%, bugungi bajarilish ${rings.todayPercent}%`}
-              className="goaly-progress-rings"
-              role="img"
-            >
-              <span
-                className="goaly-ring goaly-ring-orange"
-                style={cssVar('--progress', rings.overallPercent)}
-                title={`Faol maqsadlar o‘rtacha progressi: ${rings.overallPercent}%`}
+          {/* 2. Apricot Streak Hero Tile */}
+          <section aria-label="Seriya va haftalik kunlar" className="goaly-apricot-tile">
+            <div className="goaly-streak-hero-top">
+              <div>
+                <span className="goaly-streak-big-num">{data.stats.streak.current_days}</span>
+                <span className="goaly-streak-big-label">kun ketma-ket</span>
+                <p className="goaly-streak-submeta">
+                  Eng uzun: {data.stats.streak.longest_days} kun · Bugun {daily.completed}/
+                  {daily.total}
+                </p>
+              </div>
+              <img
+                alt=""
+                aria-hidden="true"
+                className="goaly-streak-flame-img"
+                src="/illustrations/streak-flame.png"
               />
-              <span
-                className="goaly-ring goaly-ring-purple"
-                style={cssVar('--progress', rings.weeklyPercent)}
-                title={`Haftalik faol kunlar: ${rings.weeklyPercent}%`}
-              />
-              <span
-                className="goaly-ring goaly-ring-cyan"
-                style={cssVar('--progress', rings.todayPercent)}
-                title={`Bugungi vazifalar bajarilishi: ${rings.todayPercent}%`}
-              />
-              <div className="goaly-ring-center">
-                <strong>{rings.overallPercent}%</strong>
-                <span>Umumiy progress</span>
-              </div>
             </div>
 
-            <div className="goaly-progress-details">
-              <div className="goaly-stat">
-                <span aria-hidden="true" className="goaly-stat-icon orange">
-                  <TargetIcon className="size-6" />
-                </span>
-                <div className="goaly-stat-info">
-                  <strong>{data.stats.active_goals_count}</strong>
-                  <span>Faol maqsadlar</span>
-                </div>
-              </div>
-
-              <div className="goaly-stat">
-                <span aria-hidden="true" className="goaly-stat-icon cyan">
-                  <CheckCircleIcon className="size-6" />
-                </span>
-                <div className="goaly-stat-info">
-                  <strong>
-                    {daily.completed} / {daily.total}
-                  </strong>
-                  <span>Bugungi bajarilgan</span>
-                </div>
-              </div>
-
-              <div className="goaly-stat">
-                <span aria-hidden="true" className="goaly-stat-icon purple">
-                  <FlameIcon className="size-6" />
-                </span>
-                <div className="goaly-stat-info">
-                  <strong>{data.stats.streak.current_days} kun</strong>
-                  <span>Joriy seriya</span>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* 4. Streak Card */}
-          <section aria-label="Seriya va haftalik kunlar" className="goaly-card goaly-streak-card">
-            <div>
-              <div className="goaly-card-heading">
-                <h2>Seriya va izchillik</h2>
-                <Badge tone={streakBadge.tone}>{streakBadge.label}</Badge>
-              </div>
-
-              <div className="goaly-streak-main">
-                <span aria-hidden="true" className="goaly-streak-flame">
-                  <FlameIcon className="size-7" />
-                </span>
-                <div>
-                  <strong>{data.stats.streak.current_days} kunlik seriya</strong>
-                  <p>
-                    Eng uzun: {data.stats.streak.longest_days} kun · So‘nggi 7 kunda{' '}
-                    {weekly.activeDays} faol, {Math.max(0, weekly.days.length - weekly.activeDays)}{' '}
-                    qoldi
-                  </p>
-                </div>
-              </div>
-
-              <div aria-label="Haftalik kunlar holati" className="goaly-week-days">
-                {weekly.days.map((day) => {
-                  const isCompleted = day.completed > 0;
-                  const isPartial = !isCompleted && day.partial > 0;
-                  return (
-                    <div
-                      className={`goaly-week-day ${isCompleted ? 'completed' : isPartial ? 'partial' : ''} ${day.isToday ? 'today' : ''}`}
-                      key={day.date}
-                      title={`${day.date}: ${day.completed} bajarildi, ${day.partial} qisman, ${day.skipped} o‘tkazildi`}
-                    >
-                      <span className="goaly-week-day-indicator">
-                        {isCompleted ? (
-                          <CheckIcon className="size-4" />
-                        ) : isPartial ? (
-                          <span aria-hidden="true" className="size-2 rounded-full bg-current" />
-                        ) : (
-                          day.dayNumber || '·'
-                        )}
-                      </span>
-                      <span>{day.weekdayShort}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="goaly-streak-footer">
-              <span>To‘liq kunlar: {data.stats.streak.done_days}</span>
-              <span>Qisman kunlar: {data.stats.streak.partial_days}</span>
-            </div>
-          </section>
-
-          {/* 5. Category Progress */}
-          <section aria-label="Yo‘nalishlar bo‘yicha progress" className="goaly-card goaly-category-card">
-            <div className="goaly-card-heading">
-              <h2>Yo‘nalishlar bo‘yicha</h2>
-              <button className="goaly-link" onClick={() => onNavigate('goals')} type="button">
-                <span>Maqsadlar</span>
-                <ArrowRightIcon />
-              </button>
-            </div>
-
-            {categories.length === 0 ? (
-              <EmptyState
-                action={
-                  <Button
-                    onClick={() => (onCreateGoal ? onCreateGoal() : onNavigate('goals'))}
-                    size="sm"
-                    variant="primary"
+            <div aria-label="Haftalik kunlar holati" className="goaly-week-days">
+              {weekly.days.map((day) => {
+                const isCompleted = day.completed > 0;
+                const isPartial = !isCompleted && day.partial > 0;
+                return (
+                  <div
+                    className={`goaly-week-day ${isCompleted ? 'completed' : isPartial ? 'partial' : ''} ${day.isToday ? 'today' : ''}`}
+                    key={day.date}
+                    title={`${day.date}: ${day.completed} bajarildi, ${day.partial} qisman`}
                   >
-                    Maqsad yaratish
-                  </Button>
-                }
-                compact
-                description="Maqsad qo‘shganingizda har bir yo‘nalish bo‘yicha o‘rtacha progress shu yerda ko‘rinadi."
-                icon={<TargetIcon className="size-5" />}
-                title="Yo‘nalishlar hali mavjud emas"
-              />
-            ) : (
-              <div className="goaly-category-list">
-                {categories.map((category) => (
-                  <div className="goaly-category-row" key={category.goalType}>
-                    <span aria-hidden="true" className={`goaly-category-icon ${category.accent}`}>
-                      <GoalCategoryIcon type={category.goalType} />
+                    <span className="goaly-week-day-indicator">
+                      {isCompleted ? (
+                        <CheckIcon className="size-4.5" />
+                      ) : (
+                        day.dayNumber || '·'
+                      )}
                     </span>
-                    <span
-                      className="goaly-category-name"
-                      title={`${category.label} (${category.goalCount} ta maqsad)`}
-                    >
-                      {category.label}
-                    </span>
-                    <div
-                      aria-label={`${category.label} yo‘nalishi progressi`}
-                      aria-valuemax={100}
-                      aria-valuemin={0}
-                      aria-valuenow={category.percent}
-                      className="goaly-progress-track"
-                      role="progressbar"
-                    >
-                      <div
-                        className={`goaly-progress-fill ${category.accent}`}
-                        style={cssVar('--progress', `${category.percent}%`)}
-                      />
-                    </div>
-                    <span className="goaly-category-value">{category.percent}%</span>
+                    <span>{day.weekdayShort}</span>
                   </div>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* 3. Today's Tasks (Mint Done / White Open) */}
+          <section aria-label="Bugungi vazifalar" className="goaly-section">
+            <div className="goaly-section-heading">
+              <h2>Bugungi vazifalar</h2>
+              <span className="goaly-section-count-text">
+                {daily.completed}/{daily.total} bajarildi
+              </span>
+            </div>
+
+            {data.todayTasks.items.length === 0 ? (
+              <div className="goaly-card">
+                <EmptyState
+                  action={
+                    data.goals.length === 0 ? (
+                      <Button
+                        onClick={() =>
+                          onOpenAiGoal
+                            ? onOpenAiGoal()
+                            : onCreateGoal
+                              ? onCreateGoal()
+                              : onNavigate('goals')
+                        }
+                        size="sm"
+                        variant="primary"
+                      >
+                        AI bilan maqsad yaratish
+                      </Button>
+                    ) : (
+                      <Button onClick={() => onNavigate('tasks')} size="sm" variant="secondary">
+                        Vazifalar bo‘limiga o‘tish
+                      </Button>
+                    )
+                  }
+                  compact
+                  description={
+                    data.goals.length === 0
+                      ? 'Maqsad yarating — bugungi qadamlaringiz shu yerda ko‘rinadi.'
+                      : 'Bugun uchun rejalashtirilgan vazifa yo‘q. Istasangiz qo‘shimcha qayd kiriting.'
+                  }
+                  icon={<CheckListIcon />}
+                  title={
+                    data.goals.length === 0
+                      ? 'Bugun uchun vazifalar hali yo‘q'
+                      : 'Bugun bo‘sh kun'
+                  }
+                />
+              </div>
+            ) : (
+              <div className="goaly-task-list">
+                {data.todayTasks.items.map((task) => (
+                  <TodayTaskTile
+                    busy={busyTaskId === task.id}
+                    expanded={expandedTaskId === task.id}
+                    key={task.id}
+                    onCustomSubmit={(target, status, rawValue) =>
+                      submitCheckIn(target, status, rawValue)
+                    }
+                    onQuickSubmit={async (target, status) => {
+                      await submitCheckIn(target, status);
+                    }}
+                    onToggleExpand={setExpandedTaskId}
+                    task={task}
+                  />
                 ))}
               </div>
             )}
           </section>
 
-          {/* 6. Weekly Activity */}
-          <section aria-label="Haftalik faollik" className="goaly-card goaly-weekly-card">
+          {/* 4. AI Coach Lilac Tile with 3D Clay Mountain Mascot */}
+          <section aria-label="AI Murabbiy" className="goaly-coach-lilac-tile">
+            <div className="goaly-coach-row">
+              <img
+                alt=""
+                aria-hidden="true"
+                className="goaly-coach-mascot"
+                src="/illustrations/coach-mascot.png"
+              />
+              <div className="goaly-coach-bubble">
+                <span className="goaly-coach-eyebrow">
+                  AI Murabbiy · {coach?.ai_powered === false ? 'Tezkor tahlil' : 'Gemini'}
+                </span>
+                <h3>{coach ? coach.headline : defaultCoachTitle}</h3>
+                <p>{coach ? coach.summary : defaultCoachSubtitle}</p>
+              </div>
+            </div>
+
+            {coachError && <StatusBanner tone="danger">{coachError}</StatusBanner>}
+
+            {coachLoading && !coach && (
+              <div className="space-y-2" role="status">
+                <Skeleton className="h-11 w-full rounded-2xl" />
+                <Skeleton className="h-11 w-full rounded-2xl" />
+              </div>
+            )}
+
+            {coach && coach.action_items.length > 0 && (
+              <ol className="goaly-coach-tips">
+                {coach.action_items.map((item, idx) => (
+                  <li className="goaly-coach-tip-pill" key={idx}>
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+
+            <div className="goaly-coach-actions">
+              <button
+                className="goaly-task-pill-btn"
+                disabled={coachLoading}
+                onClick={() => void loadCoachAdvice()}
+                type="button"
+              >
+                {coachLoading ? 'Tahlil...' : coach ? 'Maslahatni yangilash' : 'Maslahat olish'}
+              </button>
+              <button
+                className="goaly-chip-btn"
+                onClick={() => (onOpenAiGoal ? onOpenAiGoal() : onNavigate('goals'))}
+                type="button"
+              >
+                <PlusIcon className="size-4" />
+                <span>Yangi reja</span>
+              </button>
+            </div>
+          </section>
+
+          {/* 5. Active Goals White Tile */}
+          <section aria-label="Faol maqsadlar" className="goaly-goals-tile">
+            <div className="goaly-card-heading mb-0">
+              <div className="flex items-center gap-2.5">
+                <h2>Faol maqsadlar</h2>
+                <span className="goaly-count">{activeGoals.length} ta</span>
+              </div>
+              <button className="goaly-link" onClick={() => onNavigate('goals')} type="button">
+                <span>Barchasi</span>
+                <ArrowRightIcon />
+              </button>
+            </div>
+
+            {activeGoals.length === 0 ? (
+              <EmptyState
+                action={
+                  <Button
+                    onClick={() =>
+                      onOpenAiGoal
+                        ? onOpenAiGoal()
+                        : onCreateGoal
+                          ? onCreateGoal()
+                          : onNavigate('goals')
+                    }
+                    size="sm"
+                    variant="primary"
+                  >
+                    + Yangi maqsad
+                  </Button>
+                }
+                compact
+                description="O‘qish, jamg‘arma, til o‘rganish yoki sport bo‘yicha birinchi maqsadingizni qo‘shing."
+                icon={<TargetIcon className="size-5" />}
+                title="Faol maqsadlar yo‘q"
+              />
+            ) : (
+              <div className="flex flex-col gap-3">
+                {visibleGoals.map((goal) => {
+                  const pct = clampProgress(goal.progress_percent);
+                  const accent = GOAL_TYPE_ACCENTS[goal.goal_type];
+                  return (
+                    <button
+                      aria-label={`${goal.title}, ${pct}%. Maqsad tafsilotlarini ochish`}
+                      className="goaly-goal-row-btn"
+                      key={goal.id}
+                      onClick={() => (onOpenGoal ? onOpenGoal(goal.id) : onNavigate('goals'))}
+                      type="button"
+                    >
+                      <div className="goaly-goal-row-top">
+                        <div className="min-w-0">
+                          <span className="goaly-goal-row-title">{goal.title}</span>
+                          <span className="goaly-goal-row-sub">
+                            {formatCompactDeadline(goal.deadline_date)} ·{' '}
+                            {formatMetricValue(goal.current_value)} /{' '}
+                            {formatMetricValue(goal.target_value)} {goal.unit}
+                          </span>
+                        </div>
+                        <span className="goaly-goal-row-pct">{pct}%</span>
+                      </div>
+                      <div
+                        aria-label={`${goal.title} jarayoni`}
+                        aria-valuemax={100}
+                        aria-valuemin={0}
+                        aria-valuenow={pct}
+                        className="goaly-progress-track"
+                        role="progressbar"
+                      >
+                        <div
+                          className={`goaly-progress-fill ${accent}`}
+                          style={cssVar('--progress', `${pct}%`)}
+                        />
+                      </div>
+                    </button>
+                  );
+                })}
+
+                {activeGoals.length > MAX_VISIBLE_GOALS && (
+                  <Button
+                    fullWidth
+                    onClick={() => onNavigate('goals')}
+                    size="sm"
+                    variant="secondary"
+                  >
+                    Yana {activeGoals.length - MAX_VISIBLE_GOALS} ta maqsadni ko‘rish
+                  </Button>
+                )}
+              </div>
+            )}
+          </section>
+
+          {/* 6. Compact Weekly Activity Chart */}
+          <section aria-label="Haftalik faollik" className="goaly-card goaly-grid-span-full">
             <div className="goaly-card-heading">
               <h2>Haftalik faollik</h2>
               <button className="goaly-link" onClick={() => onNavigate('stats')} type="button">
@@ -856,26 +867,11 @@ export function HomeScreen({
               </button>
             </div>
 
-            <div aria-label="Grafik izohi" className="goaly-chart-legend">
-              <span className="goaly-chart-legend-item">
-                <i aria-hidden="true" className="goaly-legend-dot completed" />
-                Bajarildi ({weekly.totalCompleted})
-              </span>
-              <span className="goaly-chart-legend-item">
-                <i aria-hidden="true" className="goaly-legend-dot partial" />
-                Qisman ({weekly.totalPartial})
-              </span>
-              <span className="goaly-chart-legend-item">
-                <i aria-hidden="true" className="goaly-legend-dot skipped" />
-                O‘tkazildi ({weekly.totalSkipped})
-              </span>
-            </div>
-
             {weekly.totalActions === 0 ? (
               <EmptyState
                 compact
-                description="So‘nggi 7 kunda progress qaydlari yo‘q. Bugungi birinchi qaydingiz haftalik grafikni boshlaydi."
-                title="Haftalik faollik hali boshlanmagan"
+                description="So‘nggi 7 kunda qaydlar yo‘q. Bugun birinchi vazifani belgilang!"
+                title="Haftalik grafik hali bo‘sh"
               />
             ) : (
               <div
@@ -885,12 +881,12 @@ export function HomeScreen({
               >
                 {weekly.days.map((day) => {
                   const barPercent =
-                    day.total > 0 ? Math.max(18, Math.round((day.total / weekly.maximum) * 100)) : 0;
+                    day.total > 0 ? Math.max(22, Math.round((day.total / weekly.maximum) * 100)) : 0;
                   return (
                     <div
                       className={`goaly-chart-column ${day.isToday ? 'today' : ''}`}
                       key={day.date}
-                      title={`${day.date}: ${day.completed} bajarildi, ${day.partial} qisman, ${day.skipped} o‘tkazildi`}
+                      title={`${day.date}: ${day.completed} bajarildi, ${day.partial} qisman`}
                     >
                       <div
                         className={`goaly-chart-bar ${day.total === 0 ? 'empty' : ''}`}
@@ -919,257 +915,6 @@ export function HomeScreen({
                     </div>
                   );
                 })}
-              </div>
-            )}
-          </section>
-
-          {/* 6.5 AI Coach Card */}
-          <section aria-label="AI Murabbiy" className="goaly-card goaly-coach-card goaly-section">
-            <div className="goaly-card-heading mb-3">
-              <div className="flex items-center gap-2.5">
-                <span aria-hidden="true" className="goaly-stat-icon purple">
-                  <SparklesIcon className="size-5" />
-                </span>
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2>AI Murabbiy</h2>
-                    <Badge tone={coach?.ai_powered === false ? 'neutral' : 'accent'}>
-                      {coach?.ai_powered === false ? 'Tezkor tahlil' : 'Gemini AI'}
-                    </Badge>
-                  </div>
-                  <p className="mt-0.5 text-xs text-[var(--goaly-muted)]">
-                    Real maqsadlaringiz, bugungi vazifalar va seriyangiz asosida shaxsiy tavsiya
-                  </p>
-                </div>
-              </div>
-              <Button
-                loading={coachLoading}
-                onClick={() => void loadCoachAdvice()}
-                size="sm"
-                variant={coach ? 'secondary' : 'primary'}
-              >
-                <SparklesIcon />
-                <span>{coachLoading ? 'Tahlil…' : coach ? 'Yangilash' : 'Tahlil olish'}</span>
-              </Button>
-            </div>
-
-            {coachError && <StatusBanner tone="danger">{coachError}</StatusBanner>}
-
-            {coachLoading && !coach ? (
-              <div className="space-y-2.5" role="status">
-                <Skeleton className="h-5 w-2/3" />
-                <Skeleton className="h-12 w-full" />
-              </div>
-            ) : coach ? (
-              <div className="space-y-3">
-                <div>
-                  <h3 className="text-base font-extrabold text-[var(--goaly-text)]">
-                    {coach.headline}
-                  </h3>
-                  <p className="mt-1 text-sm leading-relaxed text-[var(--goaly-text-secondary)]">
-                    {coach.summary}
-                  </p>
-                </div>
-
-                <ol className="space-y-2">
-                  {coach.action_items.map((item, idx) => (
-                    <li
-                      className="flex items-start gap-2.5 rounded-xl border border-[var(--goaly-border)] bg-[var(--goaly-surface)] px-3.5 py-2.5 text-sm text-[var(--goaly-text)]"
-                      key={idx}
-                    >
-                      <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-[var(--goaly-accent-soft)] text-xs font-extrabold text-[var(--goaly-accent-text)]">
-                        {idx + 1}
-                      </span>
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ol>
-
-                <p className="text-xs font-semibold text-[var(--goaly-orange)]">
-                  💬 {coach.encouragement}
-                </p>
-              </div>
-            ) : (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--goaly-border)] bg-[var(--goaly-surface)] px-4 py-3 text-sm text-[var(--goaly-text-secondary)]">
-                <span>
-                  “Tahlil olish” tugmasini bosing — Gemini AI bugun qaysi qadamdan boshlash eng foydali ekanini ko‘rsatadi.
-                </span>
-                <button
-                  className="goaly-chip-btn"
-                  onClick={() => (onOpenAiGoal ? onOpenAiGoal() : onNavigate('goals'))}
-                  type="button"
-                >
-                  <PlusIcon />
-                  <span>AI suhbat bilan maqsad</span>
-                </button>
-              </div>
-            )}
-          </section>
-
-          {/* 7. Today's Tasks */}
-          <section aria-label="Bugungi vazifalar" className="goaly-section">
-            <div className="goaly-section-heading">
-              <h2>
-                Bugungi vazifalar
-                <span className="goaly-count">
-                  {daily.completed}/{daily.total}
-                </span>
-              </h2>
-              <button className="goaly-link" onClick={() => onNavigate('tasks')} type="button">
-                <span>Barchasi</span>
-                <ArrowRightIcon />
-              </button>
-            </div>
-
-            {data.todayTasks.items.length === 0 ? (
-              <div className="goaly-card">
-                <EmptyState
-                  action={
-                    data.goals.length === 0 ? (
-                      <Button
-                        onClick={() => (onCreateGoal ? onCreateGoal() : onNavigate('goals'))}
-                        size="sm"
-                        variant="primary"
-                      >
-                        Maqsad yaratish
-                      </Button>
-                    ) : (
-                      <Button onClick={() => onNavigate('tasks')} size="sm" variant="secondary">
-                        Vazifalar bo‘limiga o‘tish
-                      </Button>
-                    )
-                  }
-                  description={
-                    data.goals.length === 0
-                      ? 'Maqsad yaratganingizdan so‘ng bugungi bajarilishi kerak bo‘lgan qadamlar shu yerda ko‘rinadi.'
-                      : 'Bugun uchun rejalashtirilgan vazifa yo‘q. Istasangiz vazifalar bo‘limida mustaqil qayd qo‘shishingiz mumkin.'
-                  }
-                  icon={<CheckListIcon />}
-                  title={
-                    data.goals.length === 0
-                      ? 'Bugun uchun vazifalar hali yo‘q'
-                      : 'Bugun rejalashtirilgan vazifa yo‘q'
-                  }
-                />
-              </div>
-            ) : (
-              <div className="goaly-task-list">
-                {data.todayTasks.items.map((task) => (
-                  <TodayTaskRow
-                    busy={busyTaskId === task.id}
-                    expanded={expandedTaskId === task.id}
-                    key={task.id}
-                    onCustomSubmit={(target, status, rawValue) =>
-                      submitCheckIn(target, status, rawValue)
-                    }
-                    onQuickSubmit={async (target, status) => {
-                      await submitCheckIn(target, status);
-                    }}
-                    onToggleExpand={setExpandedTaskId}
-                    task={task}
-                  />
-                ))}
-              </div>
-            )}
-          </section>
-
-          {/* 8. Active Goals */}
-          <section aria-label="Faol maqsadlar" className="goaly-section">
-            <div className="goaly-section-heading">
-              <h2>
-                Faol maqsadlar
-                <span className="goaly-count">{activeGoals.length}</span>
-              </h2>
-              <button className="goaly-link" onClick={() => onNavigate('goals')} type="button">
-                <span>Barchasi</span>
-                <ArrowRightIcon />
-              </button>
-            </div>
-
-            {activeGoals.length === 0 ? (
-              <div className="goaly-card">
-                <EmptyState
-                  action={
-                    <Button
-                      onClick={() =>
-                        data.goals.length === 0 && onCreateGoal ? onCreateGoal() : onNavigate('goals')
-                      }
-                      size="sm"
-                      variant="primary"
-                    >
-                      {data.goals.length === 0 ? '+ Yangi maqsad' : 'Maqsadlarni boshqarish'}
-                    </Button>
-                  }
-                  description={
-                    data.goals.length === 0
-                      ? 'O‘qish, jamg‘arma, til o‘rganish yoki odat bo‘yicha birinchi maqsadingizni yarating.'
-                      : data.stats.completed_goals_count > 0
-                        ? `${data.stats.completed_goals_count} ta yakunlangan maqsadingiz bor. Yangi maqsad qo‘shing yoki mavjudlarini boshqaring.`
-                        : 'Hozircha faol maqsad mavjud emas. Maqsadlar bo‘limida yangisini qo‘shing yoki holatini yangilang.'
-                  }
-                  icon={<TargetIcon className="size-5" />}
-                  title={
-                    data.goals.length === 0 ? 'Hali maqsad yaratilmagan' : 'Faol maqsadlar yo‘q'
-                  }
-                />
-              </div>
-            ) : (
-              <div className="goaly-goal-list">
-                {visibleGoals.map((goal) => {
-                  const accent = GOAL_TYPE_ACCENTS[goal.goal_type];
-                  const pct = clampProgress(goal.progress_percent);
-                  return (
-                    <button
-                      aria-label={`${goal.title}, ${pct}%. Maqsad tafsilotlarini ochish`}
-                      className="goaly-goal"
-                      key={goal.id}
-                      onClick={() => (onOpenGoal ? onOpenGoal(goal.id) : onNavigate('goals'))}
-                      type="button"
-                    >
-                      <span aria-hidden="true" className={`goaly-goal-icon ${accent}`}>
-                        <GoalCategoryIcon size="lg" type={goal.goal_type} />
-                      </span>
-
-                      <div className="goaly-goal-info">
-                        <strong>{goal.title}</strong>
-                        <span>
-                          {GOAL_TYPE_LABELS[goal.goal_type]} ·{' '}
-                          {formatMetricValue(goal.current_value)} /{' '}
-                          {formatMetricValue(goal.target_value)} {goal.unit} ·{' '}
-                          {formatCompactDeadline(goal.deadline_date)} (
-                          {formatDaysRemaining(goal.days_remaining)})
-                        </span>
-                      </div>
-
-                      <div
-                        aria-label={`${goal.title} jarayoni`}
-                        aria-valuemax={100}
-                        aria-valuemin={0}
-                        aria-valuenow={pct}
-                        className="goaly-progress-track"
-                        role="progressbar"
-                      >
-                        <div
-                          className={`goaly-progress-fill ${accent}`}
-                          style={cssVar('--progress', `${pct}%`)}
-                        />
-                      </div>
-
-                      <span className="goaly-goal-percentage">{pct}%</span>
-                    </button>
-                  );
-                })}
-
-                {activeGoals.length > MAX_VISIBLE_GOALS && (
-                  <Button
-                    fullWidth
-                    onClick={() => onNavigate('goals')}
-                    size="sm"
-                    variant="secondary"
-                  >
-                    Yana {activeGoals.length - MAX_VISIBLE_GOALS} ta faol maqsadni ko‘rish
-                  </Button>
-                )}
               </div>
             )}
           </section>

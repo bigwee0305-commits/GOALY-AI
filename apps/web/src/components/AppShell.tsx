@@ -14,16 +14,17 @@ interface AppShellProps {
   children: ReactNode;
 }
 
-function NavigationIcon({ screen }: { screen: AppScreen }) {
+function NavigationIcon({ screen, active }: { screen: AppScreen; active: boolean }) {
   if (screen === 'home') {
     return (
       <svg aria-hidden="true" className="size-5" fill="none" viewBox="0 0 24 24">
         <path
-          d="m3.5 10 8.5-7 8.5 7v10a1 1 0 0 1-1 1h-5v-6h-5v6h-5a1 1 0 0 1-1-1V10Z"
+          d="m3.5 10.5 8.5-7 8.5 7V20a1.5 1.5 0 0 1-1.5 1.5h-4.5v-6h-5v6H5A1.5 1.5 0 0 1 3.5 20z"
+          fill={active ? 'currentColor' : 'none'}
           stroke="currentColor"
           strokeLinecap="round"
           strokeLinejoin="round"
-          strokeWidth="1.8"
+          strokeWidth={active ? '1.6' : '2'}
         />
       </svg>
     );
@@ -31,55 +32,48 @@ function NavigationIcon({ screen }: { screen: AppScreen }) {
   if (screen === 'goals') {
     return (
       <svg aria-hidden="true" className="size-5" fill="none" viewBox="0 0 24 24">
-        <circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="1.8" />
-        <circle cx="12" cy="12" r="4.5" stroke="currentColor" strokeWidth="1.8" />
-        <circle cx="12" cy="12" fill="currentColor" r="1.2" />
+        <circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="2.1" />
+        <circle cx="12" cy="12" fill="currentColor" r="3.5" />
       </svg>
     );
   }
   if (screen === 'tasks') {
     return (
       <svg aria-hidden="true" className="size-5" fill="none" viewBox="0 0 24 24">
-        <path d="M8 5h11M8 12h11M8 19h11" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" />
+        <rect height="16" rx="4" stroke="currentColor" strokeWidth="2.1" width="16" x="4" y="4" />
         <path
-          d="m3.5 5 .8.8L5.8 4m-2.3 8 .8.8 1.5-1.8m-2.3 8 .8.8 1.5-1.8"
+          d="m8.5 12 2.3 2.3 4.7-4.8"
           stroke="currentColor"
           strokeLinecap="round"
           strokeLinejoin="round"
-          strokeWidth="1.8"
+          strokeWidth="2.2"
         />
       </svg>
     );
   }
   if (screen === 'stats') {
     return (
-      <svg aria-hidden="true" className="size-5" fill="none" viewBox="0 0 24 24">
-        <path
-          d="M4 19.5h16M6.5 16V11m5 5V5m5 11V8"
-          stroke="currentColor"
-          strokeLinecap="round"
-          strokeWidth="2"
-        />
+      <svg aria-hidden="true" className="size-5" viewBox="0 0 24 24">
+        <rect fill="currentColor" height="8.5" rx="1.6" width="3.6" x="4.4" y="11" />
+        <rect fill="currentColor" height="14" rx="1.6" width="3.6" x="10.2" y="5.5" />
+        <rect fill="currentColor" height="11" rx="1.6" width="3.6" x="16" y="8.5" />
       </svg>
     );
   }
   return (
-    <svg aria-hidden="true" className="size-5" fill="none" viewBox="0 0 24 24">
-      <circle cx="12" cy="8" r="3.5" stroke="currentColor" strokeWidth="1.8" />
-      <path d="M4.5 20a7.5 7.5 0 0 1 15 0" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" />
+    <svg aria-hidden="true" className="size-5" viewBox="0 0 24 24">
+      <circle cx="12" cy="8" fill="currentColor" r="3.8" />
+      <path d="M5 19.5a7 7 0 0 1 14 0" fill="currentColor" />
     </svg>
   );
 }
 
 function HeaderFlameIcon() {
   return (
-    <svg aria-hidden="true" className="size-4 shrink-0" fill="none" viewBox="0 0 24 24">
+    <svg aria-hidden="true" className="size-4 shrink-0" viewBox="0 0 24 24">
       <path
-        d="M12.4 3.2c.6 2.8-.8 4.6-2 6-1.4 1.6-2.4 3-2.4 5a4.5 4.5 0 0 0 9 0c0-2.8-1.5-4.7-2.6-6.2-.5-.7-1-1.4-1.2-2.2-.3.9-.8 1.7-1.6 2.3.5-1.5 1.1-3.1.8-4.9Z"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth="1.9"
+        d="M12.5 3.5c.6 2.8-.8 4.6-2 6-1.4 1.6-2.5 3-2.5 5a4.5 4.5 0 0 0 9 0c0-2.8-1.5-4.7-2.6-6.2-.5-.7-1-1.4-1.2-2.2-.3.9-.8 1.7-1.6 2.3.5-1.5 1.2-3.1.9-4.9"
+        fill="currentColor"
       />
     </svg>
   );
@@ -93,13 +87,13 @@ function BellIcon() {
         stroke="currentColor"
         strokeLinecap="round"
         strokeLinejoin="round"
-        strokeWidth="1.8"
+        strokeWidth="2"
       />
       <path
         d="M9.5 18.5a2.5 2.5 0 0 0 5 0"
         stroke="currentColor"
         strokeLinecap="round"
-        strokeWidth="1.8"
+        strokeWidth="2"
       />
     </svg>
   );
@@ -132,7 +126,7 @@ export function AppShell({
           </span>
           <div className="goaly-brand-text">
             <p className="goaly-brand-name">GOALY AI</p>
-            <p className="goaly-brand-subtitle">Maqsadlaringiz sari</p>
+            <p className="goaly-brand-subtitle">Har kuni bir qadam oldinga</p>
           </div>
         </div>
 
@@ -198,7 +192,7 @@ export function AppShell({
               type="button"
             >
               <span className="goaly-nav-icon">
-                <NavigationIcon screen={item.id} />
+                <NavigationIcon active={active} screen={item.id} />
               </span>
               <span>{item.label}</span>
             </button>
