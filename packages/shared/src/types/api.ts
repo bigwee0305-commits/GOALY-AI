@@ -11,6 +11,7 @@ import type {
   createMilestoneSchema,
   createTaskSchema,
   customPlanSchema,
+  listDiaryEntriesQuerySchema,
   listGoalsQuerySchema,
   resolvedCheckInInputSchema,
   statsOverviewQuerySchema,
@@ -21,8 +22,9 @@ import type {
   updateMilestoneSchema,
   updateTaskSchema,
   updateUserSettingsSchema,
+  upsertDiaryEntrySchema,
 } from '../schemas/index.js';
-import type { CheckIn, Goal, Milestone, PaceStatus, Task, UserPublic } from './domain.js';
+import type { CheckIn, DiaryEntry, DiaryMood, Goal, Milestone, PaceStatus, Task, UserPublic } from './domain.js';
 
 export interface ApiSuccessResponse<T> {
   ok: true;
@@ -251,4 +253,32 @@ export interface AiCoachResponse {
   generated_at: string;
   ai_powered: boolean;
   model: string | null;
+}
+
+// Personal Diary contracts
+export type UpsertDiaryEntryRequest = z.infer<typeof upsertDiaryEntrySchema>;
+export type UpsertDiaryEntryInput = z.input<typeof upsertDiaryEntrySchema>;
+export type ListDiaryEntriesQuery = z.input<typeof listDiaryEntriesQuerySchema>;
+
+export interface DiaryStatsSummary {
+  total_entries: number;
+  current_streak_days: number;
+  favorite_count: number;
+  top_mood: DiaryMood | null;
+}
+
+export interface ListDiaryEntriesResponse {
+  items: DiaryEntry[];
+  stats: DiaryStatsSummary;
+}
+
+export interface UpsertDiaryEntryResponse {
+  entry: DiaryEntry;
+  stats: DiaryStatsSummary;
+}
+
+export interface DeleteDiaryEntryResponse {
+  id: string;
+  deleted: true;
+  stats: DiaryStatsSummary;
 }

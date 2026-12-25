@@ -3,6 +3,9 @@ import type {
   AiCoachResponse,
   AiGoalInterviewRequest,
   AiGoalInterviewResponse,
+  DeleteDiaryEntryResponse,
+  ListDiaryEntriesQuery,
+  ListDiaryEntriesResponse,
   ListGoalsQuery,
   ListGoalsResponse,
   CreateGoalInput,
@@ -17,6 +20,8 @@ import type {
   StatsOverviewResponse,
   TodayTasksQuery,
   TodayTasksResponse,
+  UpsertDiaryEntryInput,
+  UpsertDiaryEntryResponse,
   UserPublic,
   UpdateUserSettingsRequest,
   UpdateUserSettingsResponse,
@@ -35,6 +40,9 @@ export const ENDPOINT_NAMES = {
   getStats: 'getStats',
   aiGoalInterview: 'aiGoalInterview',
   getAiCoach: 'getAiCoach',
+  listDiaryEntries: 'listDiaryEntries',
+  upsertDiaryEntry: 'upsertDiaryEntry',
+  deleteDiaryEntry: 'deleteDiaryEntry',
 } as const;
 
 export interface GetProfileResponse {
@@ -54,6 +62,9 @@ export interface EndpointInputMap {
   getStats: StatsOverviewQuery;
   aiGoalInterview: AiGoalInterviewRequest;
   getAiCoach: AiCoachRequest;
+  listDiaryEntries: ListDiaryEntriesQuery;
+  upsertDiaryEntry: UpsertDiaryEntryInput;
+  deleteDiaryEntry: { entry_id: string };
 }
 
 export interface EndpointResultMap {
@@ -69,6 +80,9 @@ export interface EndpointResultMap {
   getStats: StatsOverviewResponse;
   aiGoalInterview: AiGoalInterviewResponse;
   getAiCoach: AiCoachResponse;
+  listDiaryEntries: ListDiaryEntriesResponse;
+  upsertDiaryEntry: UpsertDiaryEntryResponse;
+  deleteDiaryEntry: DeleteDiaryEntryResponse;
 }
 
 export type EndpointName = keyof EndpointInputMap;

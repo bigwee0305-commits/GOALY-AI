@@ -7,6 +7,7 @@ import { OnboardingScreen } from './components/OnboardingScreen.js';
 import { ThemeToggle } from './components/ThemeToggle.js';
 import { ToastProvider, useTelegramBackButton } from './components/Toast.js';
 import { Badge, Button, SurfaceCard } from './components/ui.js';
+import { DiaryScreen } from './screens/DiaryScreen.js';
 import { GoalsScreen, type GoalsInitialIntent } from './screens/GoalsScreen.js';
 import { HomeScreen } from './screens/HomeScreen.js';
 import { ProfileScreen } from './screens/ProfileScreen.js';
@@ -162,6 +163,13 @@ function AppWorkspace() {
         mode={session.mode}
         onIntentConsumed={() => setGoalsIntent(null)}
         onOverlayChange={setSubOverlayActive}
+      />
+    ),
+    diary: (
+      <DiaryScreen
+        mode={session.mode}
+        onNavigate={handleNavigate}
+        profile={session.profile}
       />
     ),
     stats: <StatisticsScreen mode={session.mode} />,

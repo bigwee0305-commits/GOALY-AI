@@ -1,6 +1,9 @@
 import type {
   CreateGoalInput,
   CheckIn,
+  DiaryEntry,
+  DiaryMood,
+  DiaryStatsSummary,
   GoalSummary,
   Milestone,
   TodayTaskItem,
@@ -454,8 +457,76 @@ export function createMockAdapter(options: MockAdapterOptions = {}): EndpointTra
   let goals: GoalSummary[] = (showcase ? SHOWCASE_GOALS : [SYNTHETIC_GOAL]).map((item) => ({ ...item }));
   const baseTasks: TodayTaskItem[] = (showcase ? SHOWCASE_TASKS : MINIMAL_TASKS).map((item) => ({ ...item }));
   let todayCheckIns: CheckIn[] = showcase ? SHOWCASE_INITIAL_CHECK_INS.map((item) => ({ ...item })) : [];
+  let diaryEntries: DiaryEntry[] = showcase
+    ? [
+        {
+          id: '00000000-0000-4000-8000-000000000701',
+          user_id: SYNTHETIC_USER.id,
+          entry_date: SHOWCASE_DATE,
+          title: 'Sokin tong va yangi g‘oyalar',
+          content:
+            'Bugun erta uyg‘onib 20 sahifa kitob o‘qidim va rejalarimni tartibga soldim. O‘zimni juda yengil va diqqatli his qilyapman. Kichik qadamlar haqiqatan ham katta kuch berar ekan.',
+          mood: 'great',
+          gratitude: 'Sog‘lig‘im, oilam va bugungi tinch tong uchun cheksiz shukur.',
+          tags: ['O‘qish', 'Ilhom', 'Oila'],
+          paper_style: 'lined',
+          is_favorite: true,
+          created_at: '2026-12-25T05:30:00.000Z',
+          updated_at: '2026-12-25T05:30:00.000Z',
+        },
+        {
+          id: '00000000-0000-4000-8000-000000000702',
+          user_id: SYNTHETIC_USER.id,
+          entry_date: '2026-12-24',
+          title: 'Kechki sayr va minnatdorchilik',
+          content:
+            'Ishdan keyin toza havoda 40 daqiqa yurdim. Charchoq butunlay tarqalib ketdi, ertangi kun uchun aniq 3 ta asosiy vazifamni belgilab oldim.',
+          mood: 'calm',
+          gratitude: 'Yaqin do‘stim bilan samimiy suhbat uchun rahmat.',
+          tags: ['Sog‘liq', 'Do‘stlar'],
+          paper_style: 'dotted',
+          is_favorite: false,
+          created_at: '2026-12-24T17:10:00.000Z',
+          updated_at: '2026-12-24T17:10:00.000Z',
+        },
+      ]
+    : [];
   let nextId = 300;
   const now = '2026-01-01T00:00:00.000Z';
+
+  function computeMockDiaryStats(): DiaryStatsSummary {
+    const sortedDates = [...new Set(diaryEntries.map((e) => e.entry_date))].sort().reverse();
+    let streak = 0;
+    if (sortedDates.length > 0) {
+      streak = 1;
+      for (let i = 1; i < sortedDates.length; i += 1) {
+        const prev = Date.parse(`${sortedDates[i - 1]}T00:00:00Z`);
+        const curr = Date.parse(`${sortedDates[i]}T00:00:00Z`);
+        if (Math.round((prev - curr) / 86_400_000) === 1) streak += 1;
+        else break;
+      }
+    }
+    const counts = new Map<DiaryMood, number>();
+    let favoriteCount = 0;
+    for (const e of diaryEntries) {
+      if (e.is_favorite) favoriteCount += 1;
+      counts.set(e.mood, (counts.get(e.mood) ?? 0) + 1);
+    }
+    let topMood: DiaryMood | null = null;
+    let best = 0;
+    for (const [m, c] of counts.entries()) {
+      if (c > best) {
+        topMood = m;
+        best = c;
+      }
+    }
+    return {
+      total_entries: diaryEntries.length,
+      current_streak_days: streak,
+      favorite_count: favoriteCount,
+      top_mood: topMood,
+    };
+  }
 
   return {
     async call<Name extends EndpointName>(
@@ -911,6 +982,71 @@ export function createMockAdapter(options: MockAdapterOptions = {}): EndpointTra
           generated_at: new Date().toISOString(),
           ai_powered: false,
           model: null,
+        } as unknown as EndpointResult<Name>;
+      }
+
+      if (name === 'listDiaryEntries') {
+        const q = (input ?? {}) as EndpointInput<'listDiaryEntries'>;
+        let filtered = [...diaryEntries].sort((a, b) => b.entry_date.localeCompare(a.entry_date));
+        if (q.mood) filtered = filtered.filter((e) => e.mood === q.mood);
+        if (q.favorite === true) filtered = filtered.filter((e) => e.is_favorite);
+        if (q.search && q.search.trim()) {
+          const needle = q.search.trim().toLowerCase();
+          filtered = filtered.filter(
+            (e) =>
+              e.title.toLowerCase().includes(needle) ||
+              e.content.toLowerCase().includes(needle) ||
+              (e.gratitude ?? '').toLowerCase().includes(needle) ||
+              e.tags.some((t) => t.toLowerCase().includes(needle)),
+          );
+        }
+        const limitNum = Number(q.limit ?? 60);
+        return {
+          items: filtered.slice(0, Number.isFinite(limitNum) && limitNum > 0 ? limitNum : 60),
+          stats: computeMockDiaryStats(),
+        } as unknown as EndpointResult<Name>;
+      }
+
+      if (name === 'upsertDiaryEntry') {
+        const payload = input as EndpointInput<'upsertDiaryEntry'>;
+        const ts = new Date().toISOString();
+        const existingIdx = diaryEntries.findIndex((e) => e.entry_date === payload.entry_date);
+        const entry: DiaryEntry = {
+          id:
+            existingIdx >= 0
+              ? diaryEntries[existingIdx]!.id
+              : `00000000-0000-4000-8000-${String(++nextId).padStart(12, '0')}`,
+          user_id: currentUser.id,
+          entry_date: payload.entry_date,
+          title: (payload.title ?? '').trim(),
+          content: payload.content.trim(),
+          mood: payload.mood ?? 'calm',
+          gratitude: payload.gratitude ? payload.gratitude.trim() : null,
+          tags: payload.tags ?? [],
+          paper_style: payload.paper_style ?? 'lined',
+          is_favorite: payload.is_favorite ?? false,
+          created_at: existingIdx >= 0 ? diaryEntries[existingIdx]!.created_at : ts,
+          updated_at: ts,
+        };
+        if (existingIdx >= 0) diaryEntries[existingIdx] = entry;
+        else diaryEntries = [entry, ...diaryEntries];
+        return { entry, stats: computeMockDiaryStats() } as unknown as EndpointResult<Name>;
+      }
+
+      if (name === 'deleteDiaryEntry') {
+        const { entry_id } = input as EndpointInput<'deleteDiaryEntry'>;
+        const before = diaryEntries.length;
+        diaryEntries = diaryEntries.filter((e) => e.id !== entry_id);
+        if (diaryEntries.length === before) {
+          throw createEndpointClientError('endpoint', 'Kundalik sahifasi topilmadi', {
+            type: 'ENDPOINT_ERROR',
+            code: 'NOT_FOUND',
+          });
+        }
+        return {
+          id: entry_id,
+          deleted: true,
+          stats: computeMockDiaryStats(),
         } as unknown as EndpointResult<Name>;
       }
 

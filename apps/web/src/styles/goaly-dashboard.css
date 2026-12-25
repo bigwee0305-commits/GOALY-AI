@@ -1181,7 +1181,7 @@
   bottom: 0;
   width: 100%;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 2px;
   padding: 8px 6px calc(10px + var(--goaly-safe-bottom));
   background: var(--goaly-bg-chrome);
@@ -2797,4 +2797,1003 @@
   place-items: center;
   font-size: 13px;
   background: rgba(255, 255, 255, 0.22);
+}
+
+/* ---------- 20. PERSONAL DIARY (GENDER-ADAPTIVE TACTILE NOTEBOOK) ---------- */
+
+.goaly-diary-root {
+  --diary-font-serif: 'Lora', Georgia, 'Times New Roman', serif;
+  /* Default Neutral Edition (Light) */
+  --diary-cover-bg: linear-gradient(135deg, #eae4ff 0%, #dcd2ff 55%, #e4f1fd 100%);
+  --diary-cover-text: #271b5c;
+  --diary-cover-subtext: rgba(39, 27, 92, 0.78);
+  --diary-cover-border: rgba(91, 63, 224, 0.22);
+  --diary-cover-stitch: rgba(91, 63, 224, 0.22);
+  --diary-cover-pill-bg: rgba(255, 255, 255, 0.72);
+  --diary-cover-pill-text: #4c33c2;
+  --diary-monogram-bg: #5b3fe0;
+  --diary-monogram-text: #ffffff;
+  --diary-accent: #5b3fe0;
+  --diary-accent-soft: rgba(91, 63, 224, 0.12);
+  --diary-accent-text: #ffffff;
+  --diary-paper-bg: #fffdf9;
+  --diary-paper-border: rgba(91, 63, 224, 0.18);
+  --diary-spine-bg: linear-gradient(90deg, #e7e0fb 0%, #f3effd 100%);
+  --diary-spine-dot: rgba(91, 63, 224, 0.34);
+  --diary-line: rgba(91, 63, 224, 0.15);
+  --diary-dot: rgba(91, 63, 224, 0.28);
+  --diary-margin: rgba(91, 63, 224, 0.32);
+  --diary-ink: #232042;
+  --diary-ink-muted: #6e6a8d;
+  --diary-ribbon-bg: linear-gradient(180deg, #7458f2 0%, #4b31c2 100%);
+  --diary-gratitude-bg: rgba(220, 210, 255, 0.32);
+  --diary-gratitude-border: rgba(91, 63, 224, 0.22);
+  --diary-save-shadow: #3f28a8;
+}
+
+/* Female Edition — Velvet Rose & Botanical Floral (Light) */
+.goaly-diary-root[data-diary-theme='female'] {
+  --diary-cover-bg: linear-gradient(135deg, #ffe8f1 0%, #ffd8e8 50%, #f5ddff 100%);
+  --diary-cover-text: #561d39;
+  --diary-cover-subtext: rgba(86, 29, 57, 0.78);
+  --diary-cover-border: rgba(224, 102, 148, 0.3);
+  --diary-cover-stitch: rgba(224, 102, 148, 0.34);
+  --diary-cover-pill-bg: rgba(255, 255, 255, 0.76);
+  --diary-cover-pill-text: #b8376a;
+  --diary-monogram-bg: linear-gradient(135deg, #e86295, #c64178);
+  --diary-monogram-text: #ffffff;
+  --diary-accent: #d84b82;
+  --diary-accent-soft: rgba(216, 75, 130, 0.12);
+  --diary-accent-text: #ffffff;
+  --diary-paper-bg: #fffbfa;
+  --diary-paper-border: rgba(224, 102, 148, 0.24);
+  --diary-spine-bg: linear-gradient(90deg, #fce2ec 0%, #fff1f6 100%);
+  --diary-spine-dot: rgba(216, 75, 130, 0.38);
+  --diary-line: rgba(216, 75, 130, 0.17);
+  --diary-dot: rgba(216, 75, 130, 0.3);
+  --diary-margin: rgba(226, 94, 145, 0.38);
+  --diary-ink: #381a2b;
+  --diary-ink-muted: #8a5c73;
+  --diary-ribbon-bg: linear-gradient(180deg, #f06d9f 0%, #c43970 100%);
+  --diary-gratitude-bg: linear-gradient(135deg, rgba(255, 232, 241, 0.75), rgba(246, 224, 255, 0.55));
+  --diary-gratitude-border: rgba(224, 102, 148, 0.28);
+  --diary-save-shadow: #a12b5a;
+}
+
+/* Male Edition — Classic Midnight Navy & Cognac Leather (Light) */
+.goaly-diary-root[data-diary-theme='male'] {
+  --diary-cover-bg: linear-gradient(135deg, #162235 0%, #22344f 56%, #1b2a3f 100%);
+  --diary-cover-text: #f9f4eb;
+  --diary-cover-subtext: rgba(249, 244, 235, 0.76);
+  --diary-cover-border: rgba(212, 146, 66, 0.35);
+  --diary-cover-stitch: rgba(212, 146, 66, 0.44);
+  --diary-cover-pill-bg: rgba(212, 146, 66, 0.2);
+  --diary-cover-pill-text: #f4c078;
+  --diary-monogram-bg: linear-gradient(135deg, #d68d38, #a3611b);
+  --diary-monogram-text: #fff9f0;
+  --diary-accent: #b87324;
+  --diary-accent-soft: rgba(184, 115, 36, 0.13);
+  --diary-accent-text: #ffffff;
+  --diary-paper-bg: #fcfaf4;
+  --diary-paper-border: rgba(45, 67, 98, 0.18);
+  --diary-spine-bg: linear-gradient(90deg, #e7dfd0 0%, #f5f0e5 100%);
+  --diary-spine-dot: rgba(140, 92, 38, 0.44);
+  --diary-line: rgba(45, 67, 98, 0.15);
+  --diary-dot: rgba(45, 67, 98, 0.28);
+  --diary-margin: rgba(196, 125, 44, 0.42);
+  --diary-ink: #1a2436;
+  --diary-ink-muted: #5d6a7f;
+  --diary-ribbon-bg: linear-gradient(180deg, #d68d38 0%, #985917 100%);
+  --diary-gratitude-bg: rgba(242, 233, 217, 0.65);
+  --diary-gratitude-border: rgba(184, 115, 36, 0.28);
+  --diary-save-shadow: #854d12;
+}
+
+/* Dark Theme overrides for all 3 diary editions */
+[data-theme='dark'] .goaly-diary-root {
+  --diary-cover-bg: linear-gradient(135deg, #241e4a 0%, #322764 55%, #1d274b 100%);
+  --diary-cover-text: #f3f0ff;
+  --diary-cover-subtext: rgba(243, 240, 255, 0.74);
+  --diary-cover-border: rgba(167, 139, 250, 0.26);
+  --diary-cover-pill-bg: rgba(167, 139, 250, 0.2);
+  --diary-cover-pill-text: #ddd6fe;
+  --diary-paper-bg: #1c1d33;
+  --diary-paper-border: rgba(167, 139, 250, 0.2);
+  --diary-spine-bg: linear-gradient(90deg, #16172a 0%, #1d1e36 100%);
+  --diary-spine-dot: rgba(167, 139, 250, 0.4);
+  --diary-line: rgba(167, 139, 250, 0.14);
+  --diary-dot: rgba(167, 139, 250, 0.26);
+  --diary-margin: rgba(167, 139, 250, 0.34);
+  --diary-ink: #f2f1fb;
+  --diary-ink-muted: #a6a5c7;
+  --diary-gratitude-bg: rgba(124, 92, 245, 0.16);
+  --diary-gratitude-border: rgba(167, 139, 250, 0.24);
+}
+
+[data-theme='dark'] .goaly-diary-root[data-diary-theme='female'] {
+  --diary-cover-bg: linear-gradient(135deg, #35182d 0%, #4a203e 54%, #2f1c45 100%);
+  --diary-cover-text: #fff0f6;
+  --diary-cover-subtext: rgba(255, 240, 246, 0.76);
+  --diary-cover-border: rgba(244, 143, 182, 0.3);
+  --diary-cover-stitch: rgba(244, 143, 182, 0.34);
+  --diary-cover-pill-bg: rgba(244, 143, 182, 0.2);
+  --diary-cover-pill-text: #ffc2da;
+  --diary-accent: #f06a9d;
+  --diary-accent-soft: rgba(240, 106, 157, 0.18);
+  --diary-paper-bg: #231727;
+  --diary-paper-border: rgba(244, 143, 182, 0.24);
+  --diary-spine-bg: linear-gradient(90deg, #1a101d 0%, #26182a 100%);
+  --diary-spine-dot: rgba(244, 143, 182, 0.44);
+  --diary-line: rgba(244, 143, 182, 0.16);
+  --diary-dot: rgba(244, 143, 182, 0.3);
+  --diary-margin: rgba(244, 143, 182, 0.36);
+  --diary-ink: #fdf0f6;
+  --diary-ink-muted: #c89db3;
+  --diary-gratitude-bg: rgba(240, 106, 157, 0.14);
+  --diary-gratitude-border: rgba(244, 143, 182, 0.26);
+}
+
+[data-theme='dark'] .goaly-diary-root[data-diary-theme='male'] {
+  --diary-cover-bg: linear-gradient(135deg, #101723 0%, #1c2738 58%, #261f18 100%);
+  --diary-cover-text: #f7f3eb;
+  --diary-cover-subtext: rgba(247, 243, 235, 0.74);
+  --diary-cover-border: rgba(226, 165, 86, 0.34);
+  --diary-cover-stitch: rgba(226, 165, 86, 0.42);
+  --diary-cover-pill-bg: rgba(226, 165, 86, 0.18);
+  --diary-cover-pill-text: #f5c682;
+  --diary-accent: #e09b43;
+  --diary-accent-soft: rgba(224, 155, 67, 0.16);
+  --diary-paper-bg: #151c29;
+  --diary-paper-border: rgba(226, 165, 86, 0.22);
+  --diary-spine-bg: linear-gradient(90deg, #0f1520 0%, #18202f 100%);
+  --diary-spine-dot: rgba(226, 165, 86, 0.45);
+  --diary-line: rgba(182, 200, 228, 0.13);
+  --diary-dot: rgba(182, 200, 228, 0.26);
+  --diary-margin: rgba(226, 165, 86, 0.35);
+  --diary-ink: #eef2f9;
+  --diary-ink-muted: #93a3bd;
+  --diary-gratitude-bg: rgba(224, 155, 67, 0.12);
+  --diary-gratitude-border: rgba(226, 165, 86, 0.26);
+}
+
+/* 1. Book Cover Banner */
+.goaly-diary-cover {
+  position: relative;
+  overflow: hidden;
+  border-radius: 28px;
+  padding: 20px 20px 18px 28px;
+  background: var(--diary-cover-bg);
+  color: var(--diary-cover-text);
+  border: 1.5px solid var(--diary-cover-border);
+  box-shadow: var(--goaly-shadow-md);
+}
+
+.goaly-diary-cover::after {
+  content: '';
+  position: absolute;
+  inset: 7px 7px 7px 17px;
+  border-radius: 21px;
+  border: 1px dashed var(--diary-cover-stitch);
+  pointer-events: none;
+}
+
+.goaly-diary-cover-spine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 12px;
+  background: rgba(0, 0, 0, 0.14);
+  box-shadow: inset -2px 0 4px rgba(0, 0, 0, 0.16);
+}
+
+.goaly-diary-ornament {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 170px;
+  height: 115px;
+  color: var(--diary-cover-text);
+  pointer-events: none;
+}
+
+.goaly-diary-monogram {
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  background: var(--diary-monogram-bg);
+  color: var(--diary-monogram-text);
+  font-family: var(--diary-font-serif);
+  font-size: 22px;
+  font-weight: 700;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18);
+}
+
+.goaly-diary-edition-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  background: var(--diary-cover-pill-bg);
+  color: var(--diary-cover-pill-text);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+
+.goaly-diary-cover-title {
+  margin-top: 4px;
+  font-family: var(--diary-font-serif);
+  font-size: clamp(20px, 5vw, 26px);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.goaly-diary-cover-subtitle {
+  margin-top: 3px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--diary-cover-subtext);
+}
+
+.goaly-diary-cover-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.goaly-diary-mini-stat {
+  border-radius: 16px;
+  padding: 8px 6px;
+  text-align: center;
+  background: var(--diary-cover-pill-bg);
+  backdrop-filter: blur(6px);
+}
+
+.goaly-diary-mini-stat strong {
+  display: block;
+  font-family: var(--goaly-font-display);
+  font-size: 15px;
+  font-weight: 900;
+  color: var(--diary-cover-text);
+  line-height: 1.15;
+}
+
+.goaly-diary-root[data-diary-theme='male'] .goaly-diary-mini-stat strong {
+  color: #fff8ee;
+}
+
+.goaly-diary-mini-stat span {
+  display: block;
+  margin-top: 2px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--diary-cover-subtext);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.goaly-diary-gender-nudge {
+  width: 100%;
+  padding: 9px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--diary-cover-border);
+  background: rgba(255, 255, 255, 0.6);
+  color: var(--diary-cover-text);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+[data-theme='dark'] .goaly-diary-gender-nudge {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* 2. Mode Tabs */
+.goaly-diary-mode-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 5px;
+  border-radius: 20px;
+  background: var(--goaly-surface);
+  box-shadow: var(--goaly-shadow-sm);
+}
+
+.goaly-diary-mode-tab {
+  min-height: 42px;
+  border: 0;
+  border-radius: 15px;
+  background: transparent;
+  color: var(--goaly-muted);
+  font-family: var(--goaly-font-display);
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease, transform 0.12s ease;
+}
+
+.goaly-diary-mode-tab.active {
+  background: var(--diary-accent);
+  color: var(--diary-accent-text);
+}
+
+/* 3. Date Flip Bar */
+.goaly-diary-datebar {
+  border-radius: 24px;
+  padding: 14px 14px 12px;
+  background: var(--goaly-surface);
+  box-shadow: var(--goaly-shadow-sm);
+}
+
+.goaly-diary-nav-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  border: 1px solid var(--goaly-border-default);
+  background: var(--goaly-bg-secondary);
+  color: var(--goaly-text);
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.goaly-diary-nav-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.goaly-diary-today-pill {
+  padding: 5px 11px;
+  border-radius: 9999px;
+  border: 0;
+  background: var(--diary-accent-soft);
+  color: var(--diary-accent);
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.goaly-diary-calendar-pick {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  background: var(--goaly-bg-secondary);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.goaly-diary-calendar-pick input[type='date'] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.goaly-diary-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.goaly-diary-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 8px 2px;
+  border-radius: 16px;
+  border: 1.5px solid transparent;
+  background: var(--goaly-bg-secondary);
+  color: var(--goaly-text);
+  cursor: pointer;
+  transition: transform 0.14s ease, background 0.16s ease, border-color 0.16s ease;
+}
+
+.goaly-diary-day.has-entry {
+  border-color: var(--diary-paper-border);
+}
+
+.goaly-diary-day.active {
+  background: var(--diary-accent);
+  color: var(--diary-accent-text);
+  border-color: transparent;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.14);
+}
+
+.goaly-diary-day-wd {
+  font-size: 10.5px;
+  font-weight: 700;
+  opacity: 0.72;
+}
+
+.goaly-diary-day-num {
+  font-family: var(--goaly-font-display);
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1.1;
+}
+
+.goaly-diary-day-indicator {
+  height: 10px;
+  display: grid;
+  place-items: center;
+}
+
+.goaly-diary-day-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+}
+
+.goaly-diary-day-star {
+  font-size: 10px;
+  line-height: 1;
+  color: #f59e0b;
+}
+
+.goaly-diary-day.active .goaly-diary-day-star {
+  color: #fde68a;
+}
+
+.goaly-diary-day-empty {
+  width: 4px;
+  height: 4px;
+  border-radius: 9999px;
+  opacity: 0.2;
+  background: currentColor;
+}
+
+/* 4. Real Tactile Notebook Page */
+@keyframes goalyDiaryPageTurn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.goaly-diary-notebook {
+  position: relative;
+  display: flex;
+  overflow: hidden;
+  border-radius: 10px 26px 26px 10px;
+  background: var(--diary-paper-bg);
+  color: var(--diary-ink);
+  border: 1.5px solid var(--diary-paper-border);
+  box-shadow:
+    -3px 0 0 rgba(0, 0, 0, 0.05),
+    0 14px 34px rgba(18, 21, 46, 0.12);
+  animation: goalyDiaryPageTurn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Left Bound Spine */
+.goaly-diary-spine {
+  width: 24px;
+  flex-shrink: 0;
+  background: var(--diary-spine-bg);
+  border-right: 1px solid var(--diary-paper-border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+  padding: 28px 0;
+}
+
+.goaly-diary-spine span {
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  background: var(--diary-spine-dot);
+  box-shadow: inset 0 1.5px 2px rgba(0, 0, 0, 0.25);
+}
+
+.goaly-diary-root[data-diary-theme='male'] .goaly-diary-spine span {
+  width: 3px;
+  height: 18px;
+  border-radius: 2px;
+}
+
+/* Hanging Silk Bookmark Ribbon */
+.goaly-diary-ribbon {
+  position: absolute;
+  top: 0;
+  right: 18px;
+  z-index: 5;
+  width: 32px;
+  height: 52px;
+  border: 0;
+  padding: 0 0 8px;
+  background: var(--diary-ribbon-bg);
+  color: #ffffff;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+  transition: height 0.18s ease, transform 0.15s ease;
+}
+
+.goaly-diary-ribbon.favorited {
+  height: 62px;
+  color: #fde68a;
+}
+
+.goaly-diary-ribbon:active {
+  transform: translateY(2px);
+}
+
+.goaly-diary-sheet-inner {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 18px 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.goaly-diary-sheet-header {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1.5px dashed var(--diary-line);
+}
+
+.goaly-diary-time-stamp {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--diary-accent);
+}
+
+.goaly-diary-saved-pill {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--goaly-success-text);
+  background: var(--goaly-mint);
+  padding: 2px 8px;
+  border-radius: 9999px;
+}
+
+.goaly-diary-unsaved-pill {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--diary-accent);
+  background: var(--diary-accent-soft);
+  padding: 2px 8px;
+  border-radius: 9999px;
+}
+
+.goaly-diary-date-heading {
+  margin-top: 3px;
+  font-family: var(--diary-font-serif);
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--diary-ink);
+}
+
+.goaly-diary-paper-switch {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 3px;
+  gap: 3px;
+  border-radius: 12px;
+  background: var(--diary-accent-soft);
+}
+
+.goaly-diary-paper-btn {
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--diary-ink-muted);
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.goaly-diary-paper-btn.active {
+  background: var(--diary-paper-bg);
+  color: var(--diary-accent);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+.goaly-diary-micro-label {
+  display: block;
+  margin-bottom: 7px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--diary-ink-muted);
+}
+
+/* Mood Picker */
+.goaly-diary-mood-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.goaly-diary-mood-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 6px 8px;
+  border-radius: 14px;
+  border: 1.5px solid var(--diary-line);
+  background: transparent;
+  color: var(--diary-ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.goaly-diary-mood-pill.active {
+  border-color: var(--diary-accent);
+  background: var(--diary-accent);
+  color: var(--diary-accent-text);
+  transform: scale(1.02);
+}
+
+/* Prompts */
+.goaly-diary-prompt-scroll {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: none;
+}
+
+.goaly-diary-prompt-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.goaly-diary-prompt-chip {
+  flex: 0 0 auto;
+  padding: 7px 12px;
+  border-radius: 9999px;
+  border: 1px dashed var(--diary-accent);
+  background: var(--diary-accent-soft);
+  color: var(--diary-ink);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.goaly-diary-prompt-chip:active {
+  transform: scale(0.97);
+}
+
+/* Real Lined / Dotted / Blank Paper Canvas */
+.goaly-diary-paper-canvas {
+  position: relative;
+  border-radius: 14px;
+  padding: 12px 10px 12px 24px;
+  border: 1px solid var(--diary-line);
+  background-color: transparent;
+}
+
+.goaly-diary-notebook[data-paper-style='lined'] .goaly-diary-paper-canvas {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 31px,
+    var(--diary-line) 31px,
+    var(--diary-line) 32px
+  );
+  background-position: 0 12px;
+}
+
+.goaly-diary-notebook[data-paper-style='dotted'] .goaly-diary-paper-canvas {
+  background-image: radial-gradient(var(--diary-dot) 1.35px, transparent 1.35px);
+  background-size: 22px 22px;
+}
+
+.goaly-diary-margin-rule {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 14px;
+  width: 1.5px;
+  background: var(--diary-margin);
+  pointer-events: none;
+}
+
+.goaly-diary-notebook[data-paper-style='blank'] .goaly-diary-margin-rule {
+  opacity: 0.25;
+}
+
+.goaly-diary-writing-area {
+  display: flex;
+  flex-direction: column;
+}
+
+.goaly-diary-title-input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 0;
+  border-bottom: 1.5px solid var(--diary-margin);
+  outline: none;
+  background: transparent;
+  color: var(--diary-ink);
+  font-family: var(--diary-font-serif);
+  font-size: 17.5px;
+  font-weight: 700;
+  line-height: 32px;
+  height: 32px;
+  padding: 0;
+  margin: 0;
+}
+
+.goaly-diary-title-input::placeholder {
+  color: var(--diary-ink-muted);
+  opacity: 0.65;
+  font-style: italic;
+}
+
+.goaly-diary-textarea {
+  width: 100%;
+  min-height: 256px;
+  border: 0;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  color: var(--diary-ink);
+  font-family: var(--diary-font-serif);
+  font-size: 15.5px;
+  font-weight: 500;
+  line-height: 32px;
+  padding: 0;
+}
+
+.goaly-diary-textarea::placeholder {
+  color: var(--diary-ink-muted);
+  opacity: 0.65;
+  font-style: italic;
+}
+
+/* Gratitude Highlight Inset */
+.goaly-diary-gratitude-box {
+  border-radius: 18px;
+  padding: 12px 14px;
+  background: var(--diary-gratitude-bg);
+  border: 1px solid var(--diary-gratitude-border);
+}
+
+.goaly-diary-gratitude-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--diary-ink);
+}
+
+.goaly-diary-gratitude-input {
+  width: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--diary-ink);
+  font-family: var(--diary-font-serif);
+  font-size: 14px;
+  font-style: italic;
+  line-height: 1.5;
+}
+
+.goaly-diary-gratitude-input::placeholder {
+  color: var(--diary-ink-muted);
+  opacity: 0.72;
+}
+
+/* Tags */
+.goaly-diary-tag-chip {
+  padding: 5px 11px;
+  border-radius: 9999px;
+  border: 1px solid var(--diary-line);
+  background: transparent;
+  color: var(--diary-ink-muted);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.goaly-diary-tag-chip.active {
+  background: var(--diary-accent);
+  border-color: var(--diary-accent);
+  color: var(--diary-accent-text);
+}
+
+/* Sheet Footer */
+.goaly-diary-sheet-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--diary-line);
+}
+
+.goaly-diary-save-btn {
+  min-height: 44px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--diary-accent);
+  color: var(--diary-accent-text);
+  font-family: var(--goaly-font-display);
+  font-size: 14px;
+  font-weight: 800;
+  box-shadow: 0 4px 0 var(--diary-save-shadow);
+  cursor: pointer;
+  transition: transform 0.12s ease, opacity 0.15s ease;
+}
+
+.goaly-diary-save-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 var(--diary-save-shadow);
+}
+
+.goaly-diary-save-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.goaly-diary-delete-btn {
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--diary-line);
+  background: transparent;
+  color: var(--diary-ink-muted);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.goaly-diary-delete-confirm {
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 0;
+  background: #e11d48;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* 5. Memories Cards & Archive */
+.goaly-diary-fav-filter {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 16px;
+  border: 1.5px solid var(--goaly-border-default);
+  background: var(--goaly-bg-secondary);
+  color: var(--goaly-text);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.goaly-diary-fav-filter.active {
+  border-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.16);
+  color: #b45309;
+}
+
+[data-theme='dark'] .goaly-diary-fav-filter.active {
+  color: #fde68a;
+}
+
+.goaly-diary-memory-card {
+  display: block;
+  text-align: left;
+  padding: 15px 16px;
+  border-radius: 20px;
+  border: 1.5px solid var(--diary-paper-border);
+  background: var(--diary-paper-bg);
+  color: var(--diary-ink);
+  box-shadow: var(--goaly-shadow-sm);
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.16s ease;
+}
+
+.goaly-diary-memory-card:hover {
+  transform: translateY(-1px);
+  border-color: var(--diary-accent);
+}
+
+.goaly-diary-memory-card.active {
+  border-color: var(--diary-accent);
+  box-shadow: 0 0 0 2px var(--diary-accent-soft);
+}
+
+.goaly-diary-memory-date {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--diary-accent);
+}
+
+.goaly-diary-memory-title {
+  margin-top: 6px;
+  font-family: var(--diary-font-serif);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--diary-ink);
+}
+
+.goaly-diary-memory-excerpt {
+  margin-top: 4px;
+  font-family: var(--diary-font-serif);
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--diary-ink-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.goaly-diary-memory-gratitude {
+  margin-top: 8px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  background: var(--diary-gratitude-bg);
+  font-family: var(--diary-font-serif);
+  font-size: 12.5px;
+  font-style: italic;
+  color: var(--diary-ink);
+}
+
+.goaly-diary-memory-tag {
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: var(--diary-accent-soft);
+  color: var(--diary-accent);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+@media (max-width: 420px) {
+  .goaly-diary-cover {
+    padding: 16px 14px 16px 22px;
+  }
+
+  .goaly-diary-spine {
+    width: 16px;
+  }
+
+  .goaly-diary-sheet-inner {
+    padding: 14px 12px 16px;
+  }
+
+  .goaly-diary-mood-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

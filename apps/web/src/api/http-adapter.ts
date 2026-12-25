@@ -46,7 +46,7 @@ function toQueryString(params: Record<string, unknown>): string {
 function routeForEndpoint<Name extends EndpointName>(
   name: Name,
   input: EndpointInput<Name>,
-): { method: 'GET' | 'POST' | 'PATCH' | 'DELETE'; path: string; body?: unknown } {
+): { method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; path: string; body?: unknown } {
   switch (name) {
     case 'getProfile':
       return { method: 'GET', path: '/api/v1/profile' };
@@ -101,6 +101,24 @@ function routeForEndpoint<Name extends EndpointName>(
         path: '/api/v1/ai/coach',
         body: input,
       };
+    case 'listDiaryEntries':
+      return {
+        method: 'GET',
+        path: `/api/v1/diary${toQueryString(input as Record<string, unknown>)}`,
+      };
+    case 'upsertDiaryEntry':
+      return {
+        method: 'PUT',
+        path: '/api/v1/diary',
+        body: input,
+      };
+    case 'deleteDiaryEntry': {
+      const { entry_id } = input as EndpointInput<'deleteDiaryEntry'>;
+      return {
+        method: 'DELETE',
+        path: `/api/v1/diary/${encodeURIComponent(entry_id)}`,
+      };
+    }
   }
 }
 

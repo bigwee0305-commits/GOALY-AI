@@ -1,11 +1,12 @@
 import type { SessionStatus } from './session/bootstrap.js';
 
-export type AppScreen = 'home' | 'goals' | 'stats' | 'profile';
+export type AppScreen = 'home' | 'goals' | 'diary' | 'stats' | 'profile';
 export type AppContentStatus = 'loading' | 'ready' | 'unavailable' | 'error';
 
 export const NAV_ITEMS: ReadonlyArray<{ id: AppScreen; label: string }> = [
   { id: 'home', label: 'Bosh sahifa' },
   { id: 'goals', label: 'Maqsadlar' },
+  { id: 'diary', label: 'Kundalik' },
   { id: 'stats', label: 'Statistika' },
   { id: 'profile', label: 'Profil' },
 ];

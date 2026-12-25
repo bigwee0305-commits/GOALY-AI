@@ -37,6 +37,34 @@ function NavigationIcon({ screen, active }: { screen: AppScreen; active: boolean
       </svg>
     );
   }
+  if (screen === 'diary') {
+    return (
+      <svg aria-hidden="true" className="size-5" fill="none" viewBox="0 0 24 24">
+        <path
+          d="M5 4.5A2.5 2.5 0 0 1 7.5 2H19v18H7.5A2.5 2.5 0 0 0 5 22V4.5Z"
+          fill={active ? 'currentColor' : 'none'}
+          fillOpacity={active ? '0.18' : '0'}
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth="2"
+        />
+        <path
+          d="M5 19.5A2.5 2.5 0 0 1 7.5 17H19"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth="2"
+        />
+        <path
+          d="M9.5 7.5h5.5M9.5 11.5h4"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeWidth="1.9"
+        />
+      </svg>
+    );
+  }
   if (screen === 'stats') {
     return (
       <svg aria-hidden="true" className="size-5" viewBox="0 0 24 24">

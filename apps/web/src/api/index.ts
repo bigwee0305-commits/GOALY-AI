@@ -38,4 +38,10 @@ export const api = {
     call(ENDPOINT_NAMES.aiGoalInterview, input),
   getAiCoach: (input: EndpointInput<'getAiCoach'> = { focus: 'daily' }) =>
     call(ENDPOINT_NAMES.getAiCoach, input),
+  listDiaryEntries: (input: EndpointInput<'listDiaryEntries'> = {}) =>
+    call(ENDPOINT_NAMES.listDiaryEntries, input),
+  upsertDiaryEntry: (input: EndpointInput<'upsertDiaryEntry'>) =>
+    call(ENDPOINT_NAMES.upsertDiaryEntry, input),
+  deleteDiaryEntry: (entryId: string) =>
+    call(ENDPOINT_NAMES.deleteDiaryEntry, { entry_id: entryId }),
 };

@@ -5,6 +5,7 @@ import type { AppEnv } from './env.js';
 import { aiRoutes } from './routes/ai.js';
 import { authRoutes } from './routes/auth.js';
 import { checkInRoutes } from './routes/check-ins.js';
+import { diaryRoutes } from './routes/diary.js';
 import { goalRoutes } from './routes/goals.js';
 import { healthRoute } from './routes/health.js';
 import { statsRoutes } from './routes/stats.js';
@@ -42,6 +43,7 @@ app.route('/api/v1', goalRoutes);
 app.route('/api/v1', taskRoutes);
 app.route('/api/v1', checkInRoutes);
 app.route('/api/v1', statsRoutes);
+app.route('/api/v1', diaryRoutes);
 app.route('/api/v1', aiRoutes);
 app.route('/api/v1', telegramWebhookRoutes);
 

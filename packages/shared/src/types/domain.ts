@@ -3,6 +3,9 @@ import type { REMINDER_STATUSES, REMINDER_TYPES } from '../constants/index.js';
 import type {
   checkInSchema,
   checkInStatusSchema,
+  diaryEntrySchema,
+  diaryMoodSchema,
+  diaryPaperStyleSchema,
   goalHorizonSchema,
   goalPrioritySchema,
   goalSchema,
@@ -43,6 +46,8 @@ export type TaskStatus = z.infer<typeof taskStatusSchema>;
 export type CheckInStatus = z.infer<typeof checkInStatusSchema>;
 export type PaceStatus = z.infer<typeof paceStatusSchema>;
 export type StatsRange = z.infer<typeof statsRangeSchema>;
+export type DiaryMood = z.infer<typeof diaryMoodSchema>;
+export type DiaryPaperStyle = z.infer<typeof diaryPaperStyleSchema>;
 
 export type ReminderType = (typeof REMINDER_TYPES)[number];
 export type ReminderStatus = (typeof REMINDER_STATUSES)[number];
@@ -53,3 +58,4 @@ export type Goal = z.infer<typeof goalSchema>;
 export type Milestone = z.infer<typeof milestoneSchema>;
 export type Task = z.infer<typeof taskSchema>;
 export type CheckIn = z.infer<typeof checkInSchema>;
+export type DiaryEntry = z.infer<typeof diaryEntrySchema>;

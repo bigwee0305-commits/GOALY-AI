@@ -176,3 +176,151 @@ export function createReminderRepository(db: D1Database) {
     async reapStaleLeasesAtomic(now:string){return run(db,"UPDATE reminder_deliveries SET status='failed',locked_by=NULL,lease_expires_at=NULL,next_retry_at=NULL,error_code='LEASE_EXPIRED_AMBIGUOUS',error_message='Lease expired before delivery confirmation; not retried under at-most-once policy',updated_at=? WHERE status='processing' AND lease_expires_at<=? RETURNING id,user_id,dedupe_key",[now,now]);},
   };
 }
+
+const diaryRow = (row: D1Row | null): D1Row | null =>
+  row
+    ? {
+        ...row,
+        title: String(row.title ?? ''),
+        content: String(row.content ?? ''),
+        mood: String(row.mood ?? 'calm'),
+        gratitude: row.gratitude == null ? null : String(row.gratitude),
+        tags: decodeJson<string[]>(row.tags, []),
+        paper_style: String(row.paper_style ?? 'lined'),
+        is_favorite: decodeBoolean(row.is_favorite),
+      }
+    : null;
+
+const migratedDiaryDbs = new WeakSet<D1Database>();
+
+async function ensureDiaryTable(db: D1Database): Promise<void> {
+  if (migratedDiaryDbs.has(db)) return;
+  await run(
+    db,
+    `CREATE TABLE IF NOT EXISTS diary_entries (
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL,
+      entry_date TEXT NOT NULL,
+      title TEXT NOT NULL DEFAULT '',
+      content TEXT NOT NULL,
+      mood TEXT NOT NULL DEFAULT 'calm',
+      gratitude TEXT,
+      tags TEXT NOT NULL DEFAULT '[]',
+      paper_style TEXT NOT NULL DEFAULT 'lined',
+      is_favorite INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      UNIQUE (user_id, entry_date)
+    )`,
+  );
+  await run(
+    db,
+    'CREATE INDEX IF NOT EXISTS idx_diary_entries_user_date ON diary_entries (user_id, entry_date DESC)',
+  );
+  migratedDiaryDbs.add(db);
+}
+
+export function createDiaryRepository(db: D1Database) {
+  return {
+    async listAllForUser(userId: string) {
+      await ensureDiaryTable(db);
+      return decoded(
+        await all(
+          db,
+          'SELECT * FROM diary_entries WHERE user_id=? ORDER BY entry_date DESC, updated_at DESC',
+          [userId],
+        ),
+        diaryRow,
+      );
+    },
+    async listForUser(
+      userId: string,
+      options: { limit?: number; mood?: string; favorite?: boolean; search?: string } = {},
+    ) {
+      await ensureDiaryTable(db);
+      const limit = options.limit ?? 60;
+      const where = ['user_id=?'];
+      const args: SqlValue[] = [userId];
+      if (options.mood) {
+        where.push('mood=?');
+        args.push(options.mood);
+      }
+      if (options.favorite === true) {
+        where.push('is_favorite=1');
+      }
+      if (options.search && options.search.trim()) {
+        const pattern = `%${options.search.trim().toLowerCase()}%`;
+        where.push('(LOWER(title) LIKE ? OR LOWER(content) LIKE ? OR LOWER(COALESCE(gratitude,\'\')) LIKE ? OR LOWER(tags) LIKE ?)');
+        args.push(pattern, pattern, pattern, pattern);
+      }
+      return decoded(
+        await all(
+          db,
+          `SELECT * FROM diary_entries WHERE ${where.join(' AND ')} ORDER BY entry_date DESC, updated_at DESC LIMIT ?`,
+          [...args, limit],
+        ),
+        diaryRow,
+      );
+    },
+    async upsertForUser(input: {
+      id: string;
+      user_id: string;
+      entry_date: string;
+      title: string;
+      content: string;
+      mood: string;
+      gratitude: string | null;
+      tags: string[];
+      paper_style: string;
+      is_favorite: boolean;
+      now: string;
+    }) {
+      await ensureDiaryTable(db);
+      await run(
+        db,
+        `INSERT INTO diary_entries(id,user_id,entry_date,title,content,mood,gratitude,tags,paper_style,is_favorite,created_at,updated_at)
+         VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
+         ON CONFLICT(user_id,entry_date) DO UPDATE SET
+           title=excluded.title,
+           content=excluded.content,
+           mood=excluded.mood,
+           gratitude=excluded.gratitude,
+           tags=excluded.tags,
+           paper_style=excluded.paper_style,
+           is_favorite=excluded.is_favorite,
+           updated_at=excluded.updated_at`,
+        [
+          input.id,
+          input.user_id,
+          input.entry_date,
+          input.title,
+          input.content,
+          input.mood,
+          input.gratitude,
+          encodeJson(input.tags),
+          input.paper_style,
+          input.is_favorite ? 1 : 0,
+          input.now,
+          input.now,
+        ],
+      );
+      return diaryRow(
+        await first(
+          db,
+          'SELECT * FROM diary_entries WHERE user_id=? AND entry_date=?',
+          [input.user_id, input.entry_date],
+        ),
+      );
+    },
+    async deleteForUser(userId: string, id: string) {
+      await ensureDiaryTable(db);
+      return diaryRow(
+        await writeReturning(
+          db,
+          'DELETE FROM diary_entries WHERE id=? AND user_id=? RETURNING *',
+          [id, userId],
+        ),
+      );
+    },
+  };
+}
