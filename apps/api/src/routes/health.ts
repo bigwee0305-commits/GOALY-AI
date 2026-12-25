@@ -1,8 +1,8 @@
 import { API_VERSION, APP_NAME, type ApiSuccessResponse, type HealthResponse } from '@goaly/shared';
 import { Hono } from 'hono';
-import type { AppBindings } from '../env.js';
+import type { AppEnv } from '../env.js';
 
-export const healthRoute = new Hono<{ Bindings: AppBindings }>();
+export const healthRoute = new Hono<AppEnv>();
 
 healthRoute.get('/', (c) => {
   const payload: ApiSuccessResponse<HealthResponse> = {

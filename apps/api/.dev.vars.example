@@ -1,13 +1,16 @@
 # Lokal Cloudflare Workers maxfiy o'zgaruvchilari namunasi (.dev.vars ga nusxalang)
-# 0-bosqichda tashqi servislar ulanmagan; quyidagilar keyingi bosqichlar uchun tayyorlangan.
+# MUHIM: .dev.vars faylini hech qachon Git'ga commit qilmang (.gitignore da chiqarib tashlangan).
+# Production muhitida secretlarni `npx.cmd wrangler secret put <NOMI>` orqali kiriting.
 
 APP_ENV=development
-CORS_ORIGIN=http://localhost:5173
+CORS_ORIGIN=http://localhost:5173,https://goaly-ai.pages.dev
+MINI_APP_URL=https://goaly-ai.pages.dev
 
-# 1-bosqich: Neon PostgreSQL
-# DATABASE_URL=postgresql://user:password@ep-example.region.aws.neon.tech/neondb?sslmode=require
+# Telegram Bot API tokeni (@BotFather dan olinadi)
+# BOT_TOKEN=
 
-# 1-bosqich: Telegram Bot va initData autentifikatsiyasi
-# TELEGRAM_BOT_TOKEN=
-# TELEGRAM_WEBHOOK_SECRET=
+# 12-soatlik HS256 JWT imzolash kaliti (kamida 32 bayt tasodifiy satr)
 # JWT_SECRET=
+
+# Telegram setWebhook secret_token qiymati (X-Telegram-Bot-Api-Secret-Token tekshiruvi)
+# TELEGRAM_WEBHOOK_SECRET=
