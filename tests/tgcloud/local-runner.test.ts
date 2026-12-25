@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readLocalBotConfig } from '../../tools/local-bot/config.js';
-import { createLocalRunner } from '../../tools/local-bot/runner.mjs';
+import { createLocalRunner, syncLocalBotMenu } from '../../tools/local-bot/runner.mjs';
 import { createLongPollingRunner, formatPollingError } from '../../tools/local-bot/polling.js';
 import { createLocalSqliteDbAdapter } from '../../tools/local-bot/sqlite-db.js';
 import {
@@ -58,6 +58,27 @@ describe('local Telegram API adapter', () => {
     await expect(api.sendMessage({ chat_id: 2, text: 'test' })).resolves.toMatchObject({ message_id: 1 });
     await expect(api.answerCallbackQuery({ callback_query_id: 'cb-1' })).resolves.toBe(true);
     expect(fetchImpl).toHaveBeenCalledTimes(3);
+  });
+
+  it('syncs bot slash commands and optional WebApp menu button without crashing on errors', async () => {
+    const fetchImpl = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ ok: true, result: true }))
+      .mockResolvedValueOnce(jsonResponse({ ok: true, result: true }));
+    const api = createLocalTelegramApi('local-test-only', fetchImpl as typeof fetch);
+    const onError = vi.fn();
+
+    await syncLocalBotMenu(api, 'https://example.com/app', { onError });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(String(fetchImpl.mock.calls[0]?.[0])).toContain('/setMyCommands');
+    expect(String(fetchImpl.mock.calls[1]?.[0])).toContain('/setChatMenuButton');
+    expect(onError).not.toHaveBeenCalled();
+
+    const failingApi = {
+      setMyCommands: vi.fn().mockRejectedValue(new Error('rate limited')),
+      setChatMenuButton: vi.fn(),
+    };
+    await syncLocalBotMenu(failingApi as never, null, { onError });
+    expect(onError).toHaveBeenCalledTimes(1);
   });
 
   it('turns an active-webhook 409 into a clear stop condition without deleting it', async () => {

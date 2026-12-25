@@ -1,7 +1,7 @@
 import { createMessageHandler } from '../lib/bot/command-router.js';
 
 /**
- * Telegram `message` update handleri (`/start`, `/help`, `/app` va matnli murojaatlar).
+ * Telegram `message` update handleri (`/start`, `/app`, `/today`, `/goals`, `/stats`, `/settings`, `/help`).
  * Rasmiy Telegram Serverless qoidasiga ko'ra fayl nomi Bot API update turiga (`message`) mos.
  */
 export { createMessageHandler };

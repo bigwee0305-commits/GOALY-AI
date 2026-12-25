@@ -1,6 +1,10 @@
 #!/usr/bin/env node
 import { pathToFileURL } from 'node:url';
-import { createMessageHandler, createCallbackQueryHandler } from '../../tgcloud/lib/bot/command-router.js';
+import {
+  BOT_COMMANDS,
+  createCallbackQueryHandler,
+  createMessageHandler,
+} from '../../tgcloud/lib/bot/command-router.js';
 import { createClockAdapter, createIdGenerator } from '../../tgcloud/lib/adapters/runtime.js';
 import { readLocalBotConfig } from './config.js';
 import { createLongPollingRunner } from './polling.js';
@@ -22,6 +26,7 @@ export function createLocalRunner(config, { fetchImpl = globalThis.fetch, onErro
 
   return {
     db,
+    api,
     poller: createLongPollingRunner({
       api,
       messageHandler: createMessageHandler(adapters, { miniAppUrl: config.miniAppUrl }),
@@ -30,6 +35,21 @@ export function createLocalRunner(config, { fetchImpl = globalThis.fetch, onErro
       onError,
     }),
   };
+}
+
+export async function syncLocalBotMenu(api, miniAppUrl, { onError = console.error } = {}) {
+  try {
+    await api.setMyCommands(BOT_COMMANDS);
+    if (miniAppUrl) {
+      await api.setChatMenuButton({
+        type: 'web_app',
+        text: 'GOALY AI',
+        web_app: { url: miniAppUrl },
+      });
+    }
+  } catch (error) {
+    onError(`Could not sync Telegram bot commands/menu button: ${error?.message ?? 'unknown error'}`);
+  }
 }
 
 async function main() {
@@ -46,6 +66,7 @@ async function main() {
   const stop = () => local.poller.stop();
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);
+  await syncLocalBotMenu(local.api, config.miniAppUrl);
   console.log(`GOALY local bot polling started. SQLite: ${local.db.filePath}`);
   if (!config.miniAppUrl) console.log('MINI_APP_URL is not set; /app will explain that the URL is not configured.');
   try {

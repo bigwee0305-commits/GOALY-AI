@@ -110,6 +110,12 @@ export function createLocalTelegramApi(token, fetchImpl = globalThis.fetch) {
     answerCallbackQuery(params) {
       return call('answerCallbackQuery', params);
     },
+    setMyCommands(commands) {
+      return call('setMyCommands', { commands });
+    },
+    setChatMenuButton(menuButton) {
+      return call('setChatMenuButton', { menu_button: menuButton });
+    },
   };
 }
 
