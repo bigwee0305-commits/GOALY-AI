@@ -3,7 +3,12 @@ import type { GetProfileResponse } from '../api/contracts.js';
 import { api } from '../api/index.js';
 import { createEndpointClientError } from '../api/errors.js';
 import { createSessionBootstrap } from './bootstrap.js';
-import type { TelegramWebAppSurface } from './telegram-runtime.js';
+import {
+  hapticImpact,
+  hapticNotification,
+  hapticSelection,
+  type TelegramWebAppSurface,
+} from './telegram-runtime.js';
 
 function profile(first_name: string): GetProfileResponse {
   return {
@@ -219,5 +224,11 @@ describe('session bootstrap', () => {
       status: 'ready',
       profile: { first_name: 'HTTP user' },
     });
+  });
+
+  it('safely no-ops Telegram HapticFeedback helpers outside browser/Telegram', () => {
+    expect(() => hapticSelection()).not.toThrow();
+    expect(() => hapticImpact('light')).not.toThrow();
+    expect(() => hapticNotification('success')).not.toThrow();
   });
 });

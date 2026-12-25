@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { ApiMode } from '../api/client.js';
 import { NAV_ITEMS, type AppScreen } from '../app-model.js';
+import { hapticSelection } from '../session/telegram-runtime.js';
 import { ThemeToggle } from './ThemeToggle.js';
 
 interface AppShellProps {
@@ -178,7 +179,7 @@ export function AppShell({
         </div>
       </header>
 
-      <main className="goaly-main" id="main-content">
+      <main className="goaly-main goaly-screen-enter" id="main-content" key={screen}>
         {children}
       </main>
 
@@ -190,7 +191,10 @@ export function AppShell({
               aria-current={active ? 'page' : undefined}
               className={`goaly-nav-item ${active ? 'active' : ''}`}
               key={item.id}
-              onClick={() => onNavigate(item.id)}
+              onClick={() => {
+                if (!active) hapticSelection();
+                onNavigate(item.id);
+              }}
               type="button"
             >
               <span className="goaly-nav-icon">

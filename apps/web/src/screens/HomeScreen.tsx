@@ -12,9 +12,11 @@ import {
   CheckListIcon,
   FlameIcon,
   GoalCategoryIcon,
+  PlusIcon,
   RefreshIcon,
   TargetIcon,
 } from '../components/icons.js';
+import { useToast } from '../components/Toast.js';
 import {
   Badge,
   Button,
@@ -25,6 +27,7 @@ import {
   Skeleton,
   StatusBanner,
 } from '../components/ui.js';
+import { hapticNotification } from '../session/telegram-runtime.js';
 import { createRequestSequence, createSubmissionGuard } from './goals-model.js';
 import {
   buildCategoryProgress,
@@ -55,6 +58,8 @@ interface HomeScreenProps {
   timezone?: string;
   mode: ApiMode;
   onNavigate: (screen: AppScreen) => void;
+  onCreateGoal?: () => void;
+  onOpenGoal?: (goalId: string) => void;
   onStreakLoaded?: (days: number) => void;
 }
 
@@ -411,8 +416,11 @@ export function HomeScreen({
   timezone,
   mode,
   onNavigate,
+  onCreateGoal,
+  onOpenGoal,
   onStreakLoaded,
 }: HomeScreenProps) {
+  const { showToast } = useToast();
   const [data, setData] = useState<HomeDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -502,15 +510,19 @@ export function HomeScreen({
         await api.createCheckIn(task.goal_id, built.data);
         if (!mounted.current) return;
         setExpandedTaskId(null);
-        setNotice(
+        const msg =
           status === 'skipped'
             ? `“${task.title}” bugun uchun o‘tkazib yuborildi.`
-            : `“${task.title}” uchun progress saqlandi.`,
-        );
+            : `“${task.title}” uchun progress saqlandi.`;
+        setNotice(msg);
+        hapticNotification('success');
+        showToast(msg, status === 'skipped' ? 'info' : 'success');
         await loadDashboard({ silent: true });
       } catch (reason) {
         const message = getErrorMessage(reason);
         failureMessage = message;
+        hapticNotification('error');
+        showToast(message, 'error');
         if (mounted.current) setError(message);
       } finally {
         if (mounted.current) setBusyTaskId(null);
@@ -557,6 +569,14 @@ export function HomeScreen({
         </div>
 
         <div className="goaly-greeting-actions">
+          <button
+            className="goaly-greeting-cta"
+            onClick={() => (onCreateGoal ? onCreateGoal() : onNavigate('goals'))}
+            type="button"
+          >
+            <PlusIcon />
+            <span>Maqsad</span>
+          </button>
           <button
             aria-label="Bosh sahifa ma’lumotlarini yangilash"
             className="goaly-greeting-refresh"
@@ -752,7 +772,11 @@ export function HomeScreen({
             {categories.length === 0 ? (
               <EmptyState
                 action={
-                  <Button onClick={() => onNavigate('goals')} size="sm" variant="primary">
+                  <Button
+                    onClick={() => (onCreateGoal ? onCreateGoal() : onNavigate('goals'))}
+                    size="sm"
+                    variant="primary"
+                  >
                     Maqsad yaratish
                   </Button>
                 }
@@ -891,7 +915,11 @@ export function HomeScreen({
                 <EmptyState
                   action={
                     data.goals.length === 0 ? (
-                      <Button onClick={() => onNavigate('goals')} size="sm" variant="primary">
+                      <Button
+                        onClick={() => (onCreateGoal ? onCreateGoal() : onNavigate('goals'))}
+                        size="sm"
+                        variant="primary"
+                      >
                         Maqsad yaratish
                       </Button>
                     ) : (
@@ -951,7 +979,13 @@ export function HomeScreen({
               <div className="goaly-card">
                 <EmptyState
                   action={
-                    <Button onClick={() => onNavigate('goals')} size="sm" variant="primary">
+                    <Button
+                      onClick={() =>
+                        data.goals.length === 0 && onCreateGoal ? onCreateGoal() : onNavigate('goals')
+                      }
+                      size="sm"
+                      variant="primary"
+                    >
                       {data.goals.length === 0 ? '+ Yangi maqsad' : 'Maqsadlarni boshqarish'}
                     </Button>
                   }
@@ -975,10 +1009,10 @@ export function HomeScreen({
                   const pct = clampProgress(goal.progress_percent);
                   return (
                     <button
-                      aria-label={`${goal.title}, ${pct}%. Maqsadlar bo‘limini ochish`}
+                      aria-label={`${goal.title}, ${pct}%. Maqsad tafsilotlarini ochish`}
                       className="goaly-goal"
                       key={goal.id}
-                      onClick={() => onNavigate('goals')}
+                      onClick={() => (onOpenGoal ? onOpenGoal(goal.id) : onNavigate('goals'))}
                       type="button"
                     >
                       <span aria-hidden="true" className={`goaly-goal-icon ${accent}`}>

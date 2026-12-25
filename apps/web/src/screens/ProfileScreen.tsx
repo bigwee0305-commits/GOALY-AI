@@ -5,7 +5,9 @@ import { getUserFacingErrorMessage } from '../api/errors.js';
 import { api } from '../api/index.js';
 import { BellIcon, PaletteIcon } from '../components/icons.js';
 import { ThemeModeSelector } from '../components/ThemeToggle.js';
+import { useToast } from '../components/Toast.js';
 import { Badge, Button, DemoLabel, Field, Input, Select, StatusBanner } from '../components/ui.js';
+import { hapticNotification, hapticSelection } from '../session/telegram-runtime.js';
 import { createSubmissionGuard } from './goals-model.js';
 import { settingsDraftFromProfile, validateSettingsDraft, type SettingsDraft } from './settings-model.js';
 
@@ -14,6 +16,20 @@ const LANGUAGES: Record<string, string> = {
   ru: 'Ruscha',
   en: 'Inglizcha',
 };
+
+const POPULAR_TIMEZONES: ReadonlyArray<{ value: string; label: string }> = [
+  { value: 'Asia/Tashkent', label: 'Toshkent (UTC+5)' },
+  { value: 'Asia/Samarkand', label: 'Samarqand (UTC+5)' },
+  { value: 'Asia/Almaty', label: 'Olmaota (UTC+5)' },
+  { value: 'Asia/Dubai', label: 'Dubay (UTC+4)' },
+  { value: 'Europe/Moscow', label: 'Moskva (UTC+3)' },
+  { value: 'Europe/Istanbul', label: 'Istanbul (UTC+3)' },
+  { value: 'Europe/London', label: 'London (UTC+0/+1)' },
+  { value: 'America/New_York', label: 'Nyu-York (UTC-5/-4)' },
+  { value: 'UTC', label: 'UTC' },
+];
+
+const REMINDER_TIME_PRESETS = ['07:30', '09:00', '13:00', '20:00', '21:30'] as const;
 
 const WEEKDAYS = [
   'Dushanba',
@@ -27,6 +43,10 @@ const WEEKDAYS = [
 
 function errorMessage(error: unknown) {
   return getUserFacingErrorMessage(error, 'Sozlamalarni saqlab bo‘lmadi. Qayta urinib ko‘ring.');
+}
+
+function isPopularTimezone(tz: string): boolean {
+  return POPULAR_TIMEZONES.some((item) => item.value === tz);
 }
 
 function ToggleSwitch({
@@ -50,7 +70,10 @@ function ToggleSwitch({
         aria-checked={checked}
         aria-label={label}
         className="goaly-switch"
-        onClick={() => onChange(!checked)}
+        onClick={() => {
+          hapticSelection();
+          onChange(!checked);
+        }}
         role="switch"
         type="button"
       >
@@ -69,7 +92,9 @@ export function ProfileScreen({
   mode: ApiMode;
   onProfileUpdated: (profile: UserPublic) => void;
 }) {
+  const { showToast } = useToast();
   const [draft, setDraft] = useState<SettingsDraft>(() => settingsDraftFromProfile(profile));
+  const [customTimezone, setCustomTimezone] = useState(() => !isPopularTimezone(profile.timezone));
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
@@ -82,6 +107,7 @@ export function ProfileScreen({
 
   useEffect(() => {
     setDraft(settingsDraftFromProfile(profile));
+    setCustomTimezone(!isPopularTimezone(profile.timezone));
   }, [profile.updated_at]);
 
   function change<Key extends keyof SettingsDraft>(key: Key, value: SettingsDraft[Key]) {
@@ -90,11 +116,26 @@ export function ProfileScreen({
     setValidationErrors([]);
   }
 
+  function detectDeviceTimezone() {
+    hapticSelection();
+    try {
+      const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (detected) {
+        setCustomTimezone(!isPopularTimezone(detected));
+        change('timezone', detected);
+        showToast(`Qurilma vaqt mintaqasi aniqlandi: ${detected}`, 'info');
+      }
+    } catch {
+      showToast('Qurilma vaqt mintaqasini aniqlab bo‘lmadi.', 'error');
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFeedback(null);
     const parsed = validateSettingsDraft(draft);
     if (!parsed.success) {
+      hapticNotification('error');
       setValidationErrors(parsed.error.issues.map((issue) => issue.message));
       return;
     }
@@ -104,9 +145,15 @@ export function ProfileScreen({
         const result = await api.updateSettings(parsed.data);
         onProfileUpdated(result.user);
         setDraft(settingsDraftFromProfile(result.user));
+        setCustomTimezone(!isPopularTimezone(result.user.timezone));
         setFeedback({ kind: 'success', text: 'Sozlamalar muvaffaqiyatli saqlandi.' });
+        hapticNotification('success');
+        showToast('Sozlamalar muvaffaqiyatli saqlandi.', 'success');
       } catch (error) {
-        setFeedback({ kind: 'error', text: errorMessage(error) });
+        const msg = errorMessage(error);
+        setFeedback({ kind: 'error', text: msg });
+        hapticNotification('error');
+        showToast(msg, 'error');
       } finally {
         setSaving(false);
       }
@@ -115,6 +162,7 @@ export function ProfileScreen({
 
   function cancel() {
     setDraft(settingsDraftFromProfile(profile));
+    setCustomTimezone(!isPopularTimezone(profile.timezone));
     setFeedback(null);
     setValidationErrors([]);
   }
@@ -125,10 +173,7 @@ export function ProfileScreen({
     <div className="space-y-5">
       <section className="goaly-page-banner">
         <div className="flex items-center gap-4">
-          <span
-            aria-hidden="true"
-            className="goaly-logo"
-          >
+          <span aria-hidden="true" className="goaly-logo">
             {initial}
           </span>
           <div>
@@ -232,15 +277,49 @@ export function ProfileScreen({
                 </Select>
               </Field>
 
-              <Field htmlFor="settings-tz" label="Vaqt mintaqasi (IANA)">
-                <Input
-                  autoComplete="off"
-                  id="settings-tz"
-                  onChange={(event) => change('timezone', event.target.value)}
-                  placeholder="Asia/Tashkent"
-                  value={draft.timezone}
-                />
-              </Field>
+              <div className="space-y-2">
+                <Field htmlFor="settings-tz-select" label="Vaqt mintaqasi">
+                  <Select
+                    id="settings-tz-select"
+                    onChange={(event) => {
+                      const next = event.target.value;
+                      if (next === '__custom__') {
+                        setCustomTimezone(true);
+                      } else {
+                        setCustomTimezone(false);
+                        change('timezone', next);
+                      }
+                    }}
+                    value={customTimezone ? '__custom__' : draft.timezone}
+                  >
+                    {POPULAR_TIMEZONES.map((tz) => (
+                      <option key={tz.value} value={tz.value}>
+                        {tz.label}
+                      </option>
+                    ))}
+                    <option value="__custom__">Boshqa (IANA kodini kiritish)</option>
+                  </Select>
+                </Field>
+
+                {customTimezone && (
+                  <Input
+                    aria-label="IANA vaqt mintaqasi"
+                    autoComplete="off"
+                    id="settings-tz"
+                    onChange={(event) => change('timezone', event.target.value)}
+                    placeholder="Masalan: Asia/Tashkent"
+                    value={draft.timezone}
+                  />
+                )}
+
+                <button
+                  className="goaly-chip-btn"
+                  onClick={detectDeviceTimezone}
+                  type="button"
+                >
+                  Qurilma vaqtini aniqlash
+                </button>
+              </div>
             </div>
 
             <div className="space-y-3">
@@ -251,17 +330,38 @@ export function ProfileScreen({
                 onChange={(next) => change('reminder_enabled', next)}
               />
 
-              <div className="max-w-xs pl-1">
-                <Field htmlFor="settings-reminder-time" label="Eslatma vaqti">
-                  <Input
-                    disabled={!draft.reminder_enabled}
-                    id="settings-reminder-time"
-                    onChange={(event) => change('reminder_time_local', event.target.value)}
-                    required={draft.reminder_enabled}
-                    type="time"
-                    value={draft.reminder_time_local}
-                  />
-                </Field>
+              <div className="space-y-2.5 pl-1">
+                <div className="max-w-xs">
+                  <Field htmlFor="settings-reminder-time" label="Eslatma vaqti">
+                    <Input
+                      disabled={!draft.reminder_enabled}
+                      id="settings-reminder-time"
+                      onChange={(event) => change('reminder_time_local', event.target.value)}
+                      required={draft.reminder_enabled}
+                      type="time"
+                      value={draft.reminder_time_local}
+                    />
+                  </Field>
+                </div>
+
+                {draft.reminder_enabled && (
+                  <div aria-label="Tezkor vaqt tanlash" className="goaly-chips-row">
+                    {REMINDER_TIME_PRESETS.map((preset) => (
+                      <button
+                        aria-pressed={draft.reminder_time_local === preset}
+                        className={`goaly-chip-btn ${draft.reminder_time_local === preset ? 'active' : ''}`}
+                        key={preset}
+                        onClick={() => {
+                          hapticSelection();
+                          change('reminder_time_local', preset);
+                        }}
+                        type="button"
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
 

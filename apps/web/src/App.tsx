@@ -1,16 +1,18 @@
-import { useReducer, useState } from 'react';
+import { useCallback, useReducer, useState } from 'react';
 import { APP_NAME } from '@goaly/shared';
 import { isDemoMode, type ApiMode } from './api/client.js';
-import { getAppContentStatus, navigationReducer } from './app-model.js';
+import { getAppContentStatus, navigationReducer, type AppScreen } from './app-model.js';
 import { AppShell } from './components/AppShell.js';
 import { ThemeToggle } from './components/ThemeToggle.js';
+import { ToastProvider, useTelegramBackButton } from './components/Toast.js';
 import { Badge, Button, SurfaceCard } from './components/ui.js';
-import { GoalsScreen } from './screens/GoalsScreen.js';
+import { GoalsScreen, type GoalsInitialIntent } from './screens/GoalsScreen.js';
 import { HomeScreen } from './screens/HomeScreen.js';
 import { ProfileScreen } from './screens/ProfileScreen.js';
 import { StatisticsScreen } from './screens/StatisticsScreen.js';
 import { TasksScreen } from './screens/TasksScreen.js';
 import { useSession } from './session/SessionProvider.js';
+import { hapticSelection } from './session/telegram-runtime.js';
 
 function SessionStatusPanel({
   status,
@@ -80,11 +82,36 @@ function SessionStatusPanel({
   );
 }
 
-export function App() {
+function AppWorkspace() {
   const session = useSession();
   const [screen, navigate] = useReducer(navigationReducer, 'home');
   const [streakDays, setStreakDays] = useState<number | null>(null);
+  const [goalsIntent, setGoalsIntent] = useState<GoalsInitialIntent | null>(null);
+  const [subOverlayActive, setSubOverlayActive] = useState(false);
   const contentStatus = getAppContentStatus(session.status);
+
+  const handleNavigate = useCallback((next: AppScreen) => {
+    setGoalsIntent(null);
+    setSubOverlayActive(false);
+    navigate(next);
+  }, []);
+
+  const handleOpenCreateGoal = useCallback(() => {
+    hapticSelection();
+    setGoalsIntent({ kind: 'create' });
+    navigate('goals');
+  }, []);
+
+  const handleOpenGoalDetail = useCallback((goalId: string) => {
+    hapticSelection();
+    setGoalsIntent({ kind: 'detail', goalId });
+    navigate('goals');
+  }, []);
+
+  useTelegramBackButton(screen !== 'home' && !subOverlayActive, () => {
+    hapticSelection();
+    handleNavigate('home');
+  });
 
   if (contentStatus !== 'ready' || !session.profile) {
     const status = contentStatus === 'ready' ? 'error' : contentStatus;
@@ -103,13 +130,22 @@ export function App() {
       <HomeScreen
         firstName={session.profile.first_name}
         mode={session.mode}
-        onNavigate={navigate}
+        onCreateGoal={handleOpenCreateGoal}
+        onNavigate={handleNavigate}
+        onOpenGoal={handleOpenGoalDetail}
         onStreakLoaded={setStreakDays}
         timezone={session.profile.timezone}
       />
     ),
-    goals: <GoalsScreen mode={session.mode} />,
-    tasks: <TasksScreen mode={session.mode} />,
+    goals: (
+      <GoalsScreen
+        initialIntent={goalsIntent}
+        mode={session.mode}
+        onIntentConsumed={() => setGoalsIntent(null)}
+        onOverlayChange={setSubOverlayActive}
+      />
+    ),
+    tasks: <TasksScreen mode={session.mode} onOverlayChange={setSubOverlayActive} />,
     stats: <StatisticsScreen mode={session.mode} />,
     profile: (
       <ProfileScreen
@@ -124,12 +160,20 @@ export function App() {
     <AppShell
       firstName={session.profile.first_name}
       mode={session.mode}
-      onNavigate={navigate}
+      onNavigate={handleNavigate}
       reminderEnabled={session.profile.reminder_enabled}
       screen={screen}
       streakDays={streakDays}
     >
       {content}
     </AppShell>
+  );
+}
+
+export function App() {
+  return (
+    <ToastProvider>
+      <AppWorkspace />
+    </ToastProvider>
   );
 }

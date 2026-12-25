@@ -115,6 +115,7 @@
     var(--goaly-bg);
 
   font-family: var(--goaly-font-sans, Inter, system-ui, sans-serif);
+  -webkit-tap-highlight-color: transparent;
   transition:
     background 0.25s ease,
     color 0.25s ease;
@@ -2003,6 +2004,330 @@
   .goaly-kpi-value {
     font-size: 20px;
   }
+}
+
+/* ---------- 21. POLISH: SCREEN TRANSITIONS, SHEETS, TOASTS & CHIPS ---------- */
+
+@keyframes goalyFadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes goalySheetIn {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes goalyToastIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.goaly-screen-enter {
+  animation: goalyFadeSlideUp 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Native-feeling tap feedback */
+.goaly-goal:active,
+.goaly-nav-item:active,
+.goaly-icon-button:active,
+.goaly-streak-badge:active,
+.goaly-pill-tab:active,
+.goaly-chip-btn:active {
+  transform: scale(0.97);
+}
+
+/* Greeting quick-create CTA */
+.goaly-greeting-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 8px 15px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #17203b;
+  background: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 6px 18px rgba(15, 17, 42, 0.22);
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.goaly-greeting-cta:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 24px rgba(15, 17, 42, 0.28);
+}
+
+[data-theme="light"] .goaly-greeting-cta {
+  color: #ffffff;
+  background: linear-gradient(120deg, var(--goaly-orange), var(--goaly-violet));
+  border-color: transparent;
+  box-shadow: var(--goaly-glow-purple);
+}
+
+/* Slide-up Bottom Sheet (mobile) / Centered Drawer (desktop) */
+.goaly-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 160;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 12px 0 0;
+  background: rgba(6, 10, 26, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.goaly-sheet {
+  width: 100%;
+  max-width: 680px;
+  max-height: min(88dvh, 820px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 26px 26px 0 0;
+  background: var(--goaly-bg-secondary);
+  border: 1px solid var(--goaly-border);
+  border-bottom: 0;
+  box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.42);
+  color: var(--goaly-text);
+  animation: goalySheetIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.goaly-sheet-handle {
+  width: 42px;
+  height: 4px;
+  margin: 10px auto 4px;
+  border-radius: 999px;
+  background: var(--goaly-border);
+  flex-shrink: 0;
+}
+
+.goaly-sheet-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 22px 14px;
+  border-bottom: 1px solid var(--goaly-border);
+  flex-shrink: 0;
+}
+
+.goaly-sheet-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 18px 22px calc(24px + var(--goaly-safe-bottom));
+}
+
+@media (min-width: 720px) {
+  .goaly-sheet-backdrop {
+    align-items: center;
+    padding: 24px;
+  }
+
+  .goaly-sheet {
+    border-radius: var(--goaly-radius-lg);
+    border-bottom: 1px solid var(--goaly-border);
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.48);
+  }
+
+  .goaly-sheet-handle {
+    display: none;
+  }
+
+  .goaly-sheet-header {
+    padding-top: 18px;
+  }
+
+  .goaly-sheet-body {
+    padding-bottom: 24px;
+  }
+}
+
+/* Floating Toast Notifications */
+.goaly-toast-stack {
+  position: fixed;
+  z-index: 200;
+  left: 50%;
+  bottom: calc(96px + var(--goaly-safe-bottom));
+  transform: translateX(-50%);
+  width: min(460px, calc(100% - 28px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.goaly-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--goaly-border);
+  background: rgba(18, 26, 62, 0.96);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  color: #f8f9ff;
+  font-size: 13px;
+  font-weight: 650;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.36);
+  animation: goalyToastIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-theme="light"] .goaly-toast {
+  background: rgba(255, 255, 255, 0.97);
+  color: #17203b;
+  box-shadow: 0 12px 32px rgba(54, 49, 105, 0.16);
+}
+
+.goaly-toast-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--goaly-green);
+  box-shadow: 0 0 10px rgba(39, 212, 139, 0.6);
+}
+
+.goaly-toast-error .goaly-toast-dot {
+  background: var(--goaly-red);
+  box-shadow: 0 0 10px rgba(255, 85, 119, 0.6);
+}
+
+.goaly-toast-info .goaly-toast-dot {
+  background: var(--goaly-cyan);
+  box-shadow: 0 0 10px rgba(20, 197, 233, 0.6);
+}
+
+.goaly-toast-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.goaly-toast-close {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--goaly-muted);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.goaly-toast-close:hover {
+  color: var(--goaly-text);
+  background: rgba(148, 84, 255, 0.14);
+}
+
+/* Quick Chips (Goal templates & Reminder presets) */
+.goaly-chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.goaly-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--goaly-border);
+  background: var(--goaly-surface);
+  color: var(--goaly-text-secondary);
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: 0.18s ease;
+}
+
+.goaly-chip-btn:hover {
+  border-color: var(--goaly-purple);
+  color: var(--goaly-text);
+  background: var(--goaly-surface-hover);
+}
+
+.goaly-chip-btn.active {
+  color: #ffffff;
+  border-color: transparent;
+  background: linear-gradient(120deg, var(--goaly-orange), var(--goaly-violet));
+  box-shadow: var(--goaly-glow-purple);
+}
+
+/* Auto-plan live preview strip */
+.goaly-plan-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(20, 197, 233, 0.34);
+  background: rgba(20, 197, 233, 0.08);
+  font-size: 12.5px;
+  color: var(--goaly-text-secondary);
+}
+
+.goaly-plan-preview strong {
+  color: var(--goaly-text);
+}
+
+/* 100% Daily Celebration Banner */
+.goaly-celebration-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 20px;
+  border-radius: var(--goaly-radius-md);
+  border: 1px solid rgba(39, 212, 139, 0.4);
+  background:
+    radial-gradient(circle at 90% 20%, rgba(39, 212, 139, 0.22), transparent 45%),
+    var(--goaly-card);
+  box-shadow: 0 10px 28px rgba(39, 212, 139, 0.12);
+}
+
+.goaly-celebration-icon {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  color: var(--goaly-green);
+  background: rgba(39, 212, 139, 0.16);
+  border: 1px solid rgba(39, 212, 139, 0.32);
 }
 
 /* ---------- 19. REDUCED MOTION ---------- */

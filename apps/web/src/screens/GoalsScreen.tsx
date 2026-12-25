@@ -3,6 +3,7 @@ import {
   createGoalSchema,
   updateGoalSchema,
   type CreateGoalInput,
+  type CreateGoalResponse,
   type GoalDetailResponse,
   type GoalPriority,
   type GoalStatus,
@@ -16,7 +17,8 @@ import {
 import { isDemoMode, type ApiMode } from '../api/client.js';
 import { getUserFacingErrorMessage } from '../api/errors.js';
 import { api } from '../api/index.js';
-import { GoalCategoryIcon, PlusIcon, TargetIcon } from '../components/icons.js';
+import { CheckCircleIcon, GoalCategoryIcon, PlusIcon, TargetIcon } from '../components/icons.js';
+import { useTelegramBackButton, useToast } from '../components/Toast.js';
 import {
   Badge,
   Button,
@@ -31,6 +33,7 @@ import {
   Textarea,
   type BadgeTone,
 } from '../components/ui.js';
+import { hapticImpact, hapticNotification, hapticSelection } from '../session/telegram-runtime.js';
 import { createRequestSequence, createSubmissionGuard, isGoalListEmpty } from './goals-model.js';
 import {
   formatCompactDeadline,
@@ -39,7 +42,10 @@ import {
   GOAL_TYPE_ACCENTS,
   GOAL_TYPE_LABELS,
   PACE_STATUS_LABELS,
+  RECURRENCE_LABELS,
 } from './home-model.js';
+
+export type GoalsInitialIntent = { kind: 'create' } | { kind: 'detail'; goalId: string };
 
 const PRIORITY_LABELS: Record<GoalPriority, string> = {
   low: 'Past',
@@ -58,14 +64,96 @@ const GOAL_TYPE_DEFAULTS: Record<
   GoalType,
   { unit: string; metricMode: MetricMode; direction: MetricDirection; start: number; target: number }
 > = {
-  reading: { unit: 'sahifa', metricMode: 'cumulative', direction: 'increase', start: 0, target: 600 },
-  language: { unit: 'dars', metricMode: 'cumulative', direction: 'increase', start: 0, target: 40 },
+  reading: { unit: 'sahifa', metricMode: 'cumulative', direction: 'increase', start: 0, target: 300 },
+  language: { unit: 'dars', metricMode: 'cumulative', direction: 'increase', start: 0, target: 30 },
   running: { unit: 'km', metricMode: 'cumulative', direction: 'increase', start: 0, target: 50 },
-  savings: { unit: 'mln so‘m', metricMode: 'cumulative', direction: 'increase', start: 0, target: 10 },
+  savings: { unit: 'mln so‘m', metricMode: 'cumulative', direction: 'increase', start: 0, target: 5 },
   weight: { unit: 'kg', metricMode: 'measurement', direction: 'decrease', start: 80, target: 74 },
   business: { unit: 'kun', metricMode: 'habit', direction: 'increase', start: 0, target: 30 },
   custom: { unit: 'birlik', metricMode: 'cumulative', direction: 'increase', start: 0, target: 20 },
 };
+
+interface GoalTemplate {
+  id: string;
+  label: string;
+  title: string;
+  description: string;
+  goalType: GoalType;
+  metricMode: MetricMode;
+  direction: MetricDirection;
+  unit: string;
+  start: number;
+  target: number;
+  days: number;
+}
+
+const GOAL_TEMPLATES: GoalTemplate[] = [
+  {
+    id: 'book-30',
+    label: '30 kunda 1 kitob',
+    title: '30 kunda 1 ta kitob o‘qish',
+    description: 'Har kuni kamida 10 sahifa mutolaa qilish',
+    goalType: 'reading',
+    metricMode: 'cumulative',
+    direction: 'increase',
+    unit: 'sahifa',
+    start: 0,
+    target: 300,
+    days: 30,
+  },
+  {
+    id: 'english-30',
+    label: 'Ingliz tili (30 dars)',
+    title: 'Ingliz tilidan 30 ta dars',
+    description: 'Kunlik grammatika va yangi so‘zlar amaliyoti',
+    goalType: 'language',
+    metricMode: 'cumulative',
+    direction: 'increase',
+    unit: 'dars',
+    start: 0,
+    target: 30,
+    days: 30,
+  },
+  {
+    id: 'run-50',
+    label: '50 km yugurish',
+    title: 'Oylik 50 km yugurish',
+    description: 'Haftada 3–4 marta muntazam yugurish',
+    goalType: 'running',
+    metricMode: 'cumulative',
+    direction: 'increase',
+    unit: 'km',
+    start: 0,
+    target: 50,
+    days: 30,
+  },
+  {
+    id: 'save-5m',
+    label: 'Jamg‘arma (5 mln)',
+    title: '5 mln so‘m jamg‘arish',
+    description: 'Har hafta belgilangan miqdorni ajratib borish',
+    goalType: 'savings',
+    metricMode: 'cumulative',
+    direction: 'increase',
+    unit: 'mln so‘m',
+    start: 0,
+    target: 5,
+    days: 60,
+  },
+  {
+    id: 'habit-30',
+    label: '30 kunlik odat',
+    title: '30 kun izchil ishlash odati',
+    description: 'Har kuni asosiy vazifani uzluksiz bajarish',
+    goalType: 'business',
+    metricMode: 'habit',
+    direction: 'increase',
+    unit: 'kun',
+    start: 0,
+    target: 30,
+    days: 30,
+  },
+];
 
 const GOAL_TYPES: GoalType[] = ['reading', 'language', 'running', 'savings', 'weight', 'business', 'custom'];
 
@@ -83,10 +171,14 @@ function today() {
   return new Date().toISOString().slice(0, 10);
 }
 
-function nextMonth() {
+function daysFromToday(days: number) {
   const date = new Date();
-  date.setMonth(date.getMonth() + 1);
+  date.setDate(date.getDate() + days);
   return date.toISOString().slice(0, 10);
+}
+
+function nextMonth() {
+  return daysFromToday(30);
 }
 
 function paceTone(status: PaceStatus): BadgeTone {
@@ -100,6 +192,31 @@ function statusTone(status: GoalStatus): BadgeTone {
   if (status === 'paused') return 'warning';
   if (status === 'archived') return 'neutral';
   return 'accent';
+}
+
+function computePlanPreview(params: {
+  metricMode: MetricMode;
+  direction: MetricDirection;
+  startValue: number;
+  targetValue: number;
+  deadlineDate: string;
+  unit: string;
+}): string | null {
+  const startMs = Date.parse(`${today()}T00:00:00.000Z`);
+  const endMs = Date.parse(`${params.deadlineDate}T00:00:00.000Z`);
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < startMs) return null;
+  const days = Math.max(1, Math.round((endMs - startMs) / 86_400_000) + 1);
+  if (params.metricMode === 'habit') {
+    if (!Number.isFinite(params.targetValue) || params.targetValue < 1) return null;
+    return `${days} kun · ${Math.round(params.targetValue)} kunlik odat + kunlik vazifa`;
+  }
+  if (params.metricMode === 'measurement') {
+    return `${days} kun · haftalik o‘lchov vazifasi va nazorat bosqichlari`;
+  }
+  const delta = Math.abs(params.targetValue - params.startValue);
+  if (!Number.isFinite(delta) || delta <= 0) return null;
+  const perDay = Math.round((delta / days) * 100) / 100;
+  return `${days} kun · kuniga ~${formatMetricValue(perDay)} ${params.unit || 'birlik'} + bosqichlar`;
 }
 
 function GoalForm({
@@ -120,14 +237,18 @@ function GoalForm({
   const [direction, setDirection] = useState<MetricDirection>(initial?.metric_direction ?? 'increase');
   const [unit, setUnit] = useState(initial?.unit ?? 'sahifa');
   const [startValue, setStartValue] = useState(String(initial?.start_value ?? 0));
-  const [target, setTarget] = useState(String(initial?.target_value ?? 600));
+  const [target, setTarget] = useState(String(initial?.target_value ?? 300));
   const [priority, setPriority] = useState<GoalPriority>(initial?.priority ?? 'medium');
   const [deadline, setDeadline] = useState(initial?.deadline_date ?? nextMonth());
   const [status, setStatus] = useState<GoalStatus>(initial?.status ?? 'active');
+  const [autoPlan, setAutoPlan] = useState(true);
+  const [activeTemplateId, setActiveTemplateId] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState('');
 
   function selectType(nextType: GoalType) {
+    hapticSelection();
     setGoalType(nextType);
+    setActiveTemplateId(null);
     if (!initial) {
       const preset = GOAL_TYPE_DEFAULTS[nextType];
       setUnit(preset.unit);
@@ -137,6 +258,33 @@ function GoalForm({
       setTarget(String(preset.target));
     }
   }
+
+  function applyTemplate(template: GoalTemplate) {
+    hapticSelection();
+    setActiveTemplateId(template.id);
+    setTitle(template.title);
+    setDescription(template.description);
+    setGoalType(template.goalType);
+    setMetricMode(template.metricMode);
+    setDirection(template.direction);
+    setUnit(template.unit);
+    setStartValue(String(template.start));
+    setTarget(String(template.target));
+    setDeadline(daysFromToday(template.days));
+    setAutoPlan(true);
+    setFieldError('');
+  }
+
+  const planPreview = !initial
+    ? computePlanPreview({
+        metricMode,
+        direction: metricMode === 'habit' ? 'increase' : direction,
+        startValue: metricMode === 'habit' ? 0 : Number(startValue),
+        targetValue: Number(target),
+        deadlineDate: deadline,
+        unit: unit.trim() || 'birlik',
+      })
+    : null;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -151,6 +299,7 @@ function GoalForm({
         status,
       });
       if (!parsed.success) {
+        hapticNotification('error');
         setFieldError(parsed.error.issues.map((issue) => issue.message).join(' '));
         return;
       }
@@ -173,9 +322,10 @@ function GoalForm({
       deadline_date: deadline,
       priority,
       planning_mode: 'rule-based',
-      auto_plan: false,
+      auto_plan: autoPlan,
     });
     if (!parsed.success) {
+      hapticNotification('error');
       setFieldError(parsed.error.issues.map((issue) => issue.message).join(' '));
       return;
     }
@@ -185,33 +335,55 @@ function GoalForm({
   return (
     <form className="mt-4 space-y-4" onSubmit={(event) => void submit(event)}>
       {!initial && (
-        <div>
-          <p className="mb-2 text-sm font-medium text-[var(--goaly-text-secondary)]">Yo‘nalish</p>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-            {GOAL_TYPES.map((type) => {
-              const active = goalType === type;
-              const accent = GOAL_TYPE_ACCENTS[type];
-              return (
+        <>
+          <div>
+            <p className="mb-2 text-xs font-bold tracking-wide text-[var(--goaly-muted)] uppercase">
+              Tezkor shablonlar (1 bosishda to‘ldirish)
+            </p>
+            <div className="goaly-chips-row">
+              {GOAL_TEMPLATES.map((template) => (
                 <button
-                  aria-pressed={active}
-                  className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-semibold transition-all ${
-                    active
-                      ? 'border-[var(--goaly-purple)] bg-[var(--goaly-accent-soft)] text-[var(--goaly-text)] shadow-[var(--goaly-glow-purple)]'
-                      : 'border-[var(--goaly-border)] bg-[var(--goaly-surface)] text-[var(--goaly-text-secondary)] hover:border-[var(--goaly-purple)]'
-                  }`}
-                  key={type}
-                  onClick={() => selectType(type)}
+                  aria-pressed={activeTemplateId === template.id}
+                  className={`goaly-chip-btn ${activeTemplateId === template.id ? 'active' : ''}`}
+                  key={template.id}
+                  onClick={() => applyTemplate(template)}
                   type="button"
                 >
-                  <span aria-hidden="true" className={`goaly-category-icon ${accent} shrink-0`}>
-                    <GoalCategoryIcon type={type} />
-                  </span>
-                  <span className="truncate">{GOAL_TYPE_LABELS[type]}</span>
+                  <GoalCategoryIcon type={template.goalType} />
+                  <span>{template.label}</span>
                 </button>
-              );
-            })}
+              ))}
+            </div>
           </div>
-        </div>
+
+          <div>
+            <p className="mb-2 text-sm font-medium text-[var(--goaly-text-secondary)]">Yo‘nalish</p>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+              {GOAL_TYPES.map((type) => {
+                const active = goalType === type;
+                const accent = GOAL_TYPE_ACCENTS[type];
+                return (
+                  <button
+                    aria-pressed={active}
+                    className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-semibold transition-all ${
+                      active
+                        ? 'border-[var(--goaly-purple)] bg-[var(--goaly-accent-soft)] text-[var(--goaly-text)] shadow-[var(--goaly-glow-purple)]'
+                        : 'border-[var(--goaly-border)] bg-[var(--goaly-surface)] text-[var(--goaly-text-secondary)] hover:border-[var(--goaly-purple)]'
+                    }`}
+                    key={type}
+                    onClick={() => selectType(type)}
+                    type="button"
+                  >
+                    <span aria-hidden="true" className={`goaly-category-icon ${accent} shrink-0`}>
+                      <GoalCategoryIcon type={type} />
+                    </span>
+                    <span className="truncate">{GOAL_TYPE_LABELS[type]}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </>
       )}
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -221,7 +393,7 @@ function GoalForm({
             id="goal-title"
             maxLength={120}
             onChange={(event) => setTitle(event.target.value)}
-            placeholder="Masalan: 12 ta kitob o‘qish"
+            placeholder="Masalan: 30 kunda 1 ta kitob o‘qish"
             required
             value={title}
           />
@@ -353,9 +525,44 @@ function GoalForm({
         )}
       </div>
 
-      {fieldError && (
-        <StatusBanner tone="danger">{fieldError}</StatusBanner>
+      {!initial && (
+        <div className="space-y-2.5">
+          <div className="goaly-switch-row">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-[var(--goaly-text)]">
+                Avtomatik reja (bosqichlar va vazifalar)
+              </p>
+              <p className="mt-0.5 text-xs text-[var(--goaly-muted)]">
+                Yoqilsa, maqsad asosida kunlik/haftalik vazifalar va oraliq bosqichlar avtomatik yaratiladi.
+              </p>
+            </div>
+            <button
+              aria-checked={autoPlan}
+              aria-label="Avtomatik reja tuzish"
+              className="goaly-switch"
+              onClick={() => {
+                hapticSelection();
+                setAutoPlan((prev) => !prev);
+              }}
+              role="switch"
+              type="button"
+            >
+              <span aria-hidden="true" className="goaly-switch-thumb" />
+            </button>
+          </div>
+
+          {autoPlan && planPreview && (
+            <div className="goaly-plan-preview">
+              <span>
+                <strong>Reja taxmini:</strong> {planPreview}
+              </span>
+              <Badge tone="info">Avto-reja faol</Badge>
+            </div>
+          )}
+        </div>
       )}
+
+      {fieldError && <StatusBanner tone="danger">{fieldError}</StatusBanner>}
 
       <div className="flex flex-wrap gap-3 pt-1">
         <Button loading={busy} type="submit" variant="primary">
@@ -369,12 +576,324 @@ function GoalForm({
   );
 }
 
-export function GoalsScreen({ mode }: { mode: ApiMode }) {
+function GoalDetailSheet({
+  detail,
+  loading,
+  busy,
+  onClose,
+  onEdit,
+  onChangeStatus,
+}: {
+  detail: GoalDetailResponse | null;
+  loading: boolean;
+  busy: boolean;
+  onClose: () => void;
+  onEdit: (goalId: string) => void;
+  onChangeStatus: (goalId: string, status: 'active' | 'paused' | 'completed') => Promise<void>;
+}) {
+  useTelegramBackButton(true, onClose);
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose();
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
+  const goal = detail?.goal;
+  const accent = goal ? GOAL_TYPE_ACCENTS[goal.goal_type] : 'purple';
+  const pct = detail ? clampProgress(detail.metrics.progress_percent) : 0;
+
+  return (
+    <div
+      className="goaly-sheet-backdrop"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+      role="presentation"
+    >
+      <section aria-label="Maqsad tafsilotlari" aria-modal="true" className="goaly-sheet" role="dialog">
+        <div aria-hidden="true" className="goaly-sheet-handle" />
+        <div className="goaly-sheet-header">
+          <div className="flex min-w-0 items-center gap-3">
+            {goal && (
+              <span aria-hidden="true" className={`goaly-goal-icon ${accent}`}>
+                <GoalCategoryIcon size="lg" type={goal.goal_type} />
+              </span>
+            )}
+            <div className="min-w-0">
+              <p className="text-xs font-bold tracking-wider text-[var(--goaly-orange)] uppercase">
+                Maqsad tafsilotlari
+              </p>
+              <h2 className="mt-0.5 truncate text-lg font-extrabold text-[var(--goaly-text)]">
+                {loading ? 'Yuklanmoqda…' : (goal?.title ?? 'Maqsad')}
+              </h2>
+            </div>
+          </div>
+          <Button onClick={onClose} size="sm" variant="ghost">
+            Yopish
+          </Button>
+        </div>
+
+        <div className="goaly-sheet-body space-y-5">
+          {loading || !detail || !goal ? (
+            <div className="space-y-3" role="status">
+              <Skeleton className="h-20 w-full" />
+              <Skeleton className="h-28 w-full" />
+              <Skeleton className="h-24 w-full" />
+            </div>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone={statusTone(goal.status)}>{STATUS_LABELS[goal.status]}</Badge>
+                <Badge tone={paceTone(detail.metrics.pace_status)}>
+                  {PACE_STATUS_LABELS[detail.metrics.pace_status]}
+                </Badge>
+                <Badge tone="neutral">{GOAL_TYPE_LABELS[goal.goal_type]}</Badge>
+                <Badge tone="neutral">Muddat: {formatCompactDeadline(goal.deadline_date)}</Badge>
+              </div>
+
+              {goal.description && (
+                <p className="text-sm leading-relaxed text-[var(--goaly-text-secondary)]">
+                  {goal.description}
+                </p>
+              )}
+
+              <div>
+                <div className="mb-2 flex items-center justify-between text-xs font-semibold">
+                  <span className="text-[var(--goaly-text-secondary)]">
+                    {formatMetricValue(goal.current_value)} / {formatMetricValue(goal.target_value)}{' '}
+                    {goal.unit}
+                  </span>
+                  <span className="tabular-nums text-[var(--goaly-text)]">{pct}%</span>
+                </div>
+                <div
+                  aria-label={`${goal.title} jarayoni`}
+                  aria-valuemax={100}
+                  aria-valuemin={0}
+                  aria-valuenow={pct}
+                  className="goaly-progress-track"
+                  role="progressbar"
+                >
+                  <div
+                    className={`goaly-progress-fill ${accent}`}
+                    style={cssVar('--progress', `${pct}%`)}
+                  />
+                </div>
+              </div>
+
+              <div className="goaly-kpi-grid">
+                <div className="goaly-kpi-card">
+                  <div>
+                    <p className="goaly-kpi-label">Progress</p>
+                    <p className="goaly-kpi-value">{pct}%</p>
+                  </div>
+                </div>
+                <div className="goaly-kpi-card">
+                  <div>
+                    <p className="goaly-kpi-label">Qolgan muddat</p>
+                    <p className="goaly-kpi-value">{formatDaysRemaining(detail.metrics.days_remaining)}</p>
+                  </div>
+                </div>
+                <div className="goaly-kpi-card">
+                  <div>
+                    <p className="goaly-kpi-label">Seriya</p>
+                    <p className="goaly-kpi-value">{detail.metrics.streak_days} kun</p>
+                  </div>
+                </div>
+                {detail.metrics.required_daily_rate !== null && (
+                  <div className="goaly-kpi-card">
+                    <div>
+                      <p className="goaly-kpi-label">Kunlik sur’at</p>
+                      <p className="goaly-kpi-value">
+                        {formatMetricValue(detail.metrics.required_daily_rate)} {goal.unit}
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Quick status & edit actions */}
+              <div className="flex flex-wrap gap-2">
+                {goal.status === 'active' && (
+                  <>
+                    <Button
+                      disabled={busy}
+                      onClick={() => void onChangeStatus(goal.id, 'completed')}
+                      size="sm"
+                      variant="primary"
+                    >
+                      <CheckCircleIcon className="size-4" />
+                      <span>Yakunlash</span>
+                    </Button>
+                    <Button
+                      disabled={busy}
+                      onClick={() => void onChangeStatus(goal.id, 'paused')}
+                      size="sm"
+                      variant="secondary"
+                    >
+                      To‘xtatish
+                    </Button>
+                  </>
+                )}
+                {goal.status === 'paused' && (
+                  <Button
+                    disabled={busy}
+                    onClick={() => void onChangeStatus(goal.id, 'active')}
+                    size="sm"
+                    variant="primary"
+                  >
+                    Davom ettirish
+                  </Button>
+                )}
+                {goal.status === 'completed' && (
+                  <Button
+                    disabled={busy}
+                    onClick={() => void onChangeStatus(goal.id, 'active')}
+                    size="sm"
+                    variant="secondary"
+                  >
+                    Qayta faollashtirish
+                  </Button>
+                )}
+                <Button
+                  disabled={busy}
+                  onClick={() => {
+                    onClose();
+                    onEdit(goal.id);
+                  }}
+                  size="sm"
+                  variant="secondary"
+                >
+                  Tahrirlash
+                </Button>
+              </div>
+
+              {/* Goal Tasks */}
+              <div>
+                <h3 className="text-sm font-bold text-[var(--goaly-text)]">
+                  Vazifalar ({detail.tasks.length})
+                </h3>
+                {detail.tasks.length ? (
+                  <ul className="mt-2.5 space-y-2">
+                    {detail.tasks.map((task) => (
+                      <li
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--goaly-border)] bg-[var(--goaly-surface)] px-3.5 py-2.5 text-sm"
+                        key={task.id}
+                      >
+                        <div className="min-w-0">
+                          <p className="font-semibold text-[var(--goaly-text)]">{task.title}</p>
+                          <p className="mt-0.5 text-xs text-[var(--goaly-muted)]">
+                            {RECURRENCE_LABELS[task.recurrence_type]}
+                            {task.target_amount !== null
+                              ? ` · ${formatMetricValue(task.target_amount)} ${task.unit ?? goal.unit}`
+                              : ''}
+                          </p>
+                        </div>
+                        <Badge tone={task.status === 'completed' ? 'success' : 'accent'}>
+                          {task.status === 'completed' ? 'Bajarildi' : 'Faol'}
+                        </Badge>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-2 text-xs text-[var(--goaly-muted)]">
+                    Bu maqsadga biriktirilgan vazifalar yo‘q.
+                  </p>
+                )}
+              </div>
+
+              {/* Milestones */}
+              <div>
+                <h3 className="text-sm font-bold text-[var(--goaly-text)]">
+                  Bosqichlar ({detail.milestones.length})
+                </h3>
+                {detail.milestones.length ? (
+                  <ol className="mt-2.5 space-y-2">
+                    {detail.milestones.map((milestone) => (
+                      <li
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--goaly-border)] bg-[var(--goaly-surface)] px-3.5 py-2.5 text-sm"
+                        key={milestone.id}
+                      >
+                        <div>
+                          <p className="font-semibold text-[var(--goaly-text)]">{milestone.title}</p>
+                          {milestone.target_date && (
+                            <p className="mt-0.5 text-xs text-[var(--goaly-muted)]">
+                              Muddat: {formatCompactDeadline(milestone.target_date)}
+                            </p>
+                          )}
+                        </div>
+                        <Badge tone={milestone.status === 'completed' ? 'success' : 'neutral'}>
+                          {milestone.status === 'completed' ? 'Bajarildi' : 'Rejada'}
+                        </Badge>
+                      </li>
+                    ))}
+                  </ol>
+                ) : (
+                  <p className="mt-2 text-xs text-[var(--goaly-muted)]">
+                    Bu maqsad uchun bosqichlar yo‘q.
+                  </p>
+                )}
+              </div>
+
+              {/* Recent Check-ins */}
+              {detail.recent_check_ins.length > 0 && (
+                <div>
+                  <h3 className="text-sm font-bold text-[var(--goaly-text)]">
+                    So‘nggi qaydlar ({detail.recent_check_ins.length})
+                  </h3>
+                  <ul className="mt-2.5 space-y-2">
+                    {detail.recent_check_ins.slice(0, 6).map((item) => (
+                      <li
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--goaly-border)] bg-[var(--goaly-surface)] px-3.5 py-2.5 text-xs"
+                        key={item.id}
+                      >
+                        <span className="font-semibold text-[var(--goaly-text)]">
+                          {item.task_title_snapshot ?? goal.title}
+                        </span>
+                        <span className="tabular-nums text-[var(--goaly-muted)]">
+                          {item.occurred_on}
+                          {item.value_delta !== null
+                            ? ` · +${formatMetricValue(item.value_delta)} ${goal.unit}`
+                            : item.recorded_value !== null
+                              ? ` · ${formatMetricValue(item.recorded_value)} ${goal.unit}`
+                              : ''}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+export function GoalsScreen({
+  mode,
+  initialIntent,
+  onIntentConsumed,
+  onOverlayChange,
+}: {
+  mode: ApiMode;
+  initialIntent?: GoalsInitialIntent | null;
+  onIntentConsumed?: () => void;
+  onOverlayChange?: (active: boolean) => void;
+}) {
+  const { showToast } = useToast();
   const [goals, setGoals] = useState<GoalSummary[]>([]);
   const [filter, setFilter] = useState<FilterTab>('all');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [success, setSuccess] = useState('');
+  const [planNotices, setPlanNotices] = useState<string[]>([]);
   const [formMode, setFormMode] = useState<'create' | string | null>(null);
   const [detail, setDetail] = useState<GoalDetailResponse | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -387,6 +906,17 @@ export function GoalsScreen({ mode }: { mode: ApiMode }) {
   const goalsRequestSequence = useRef(createRequestSequence()).current;
   const detailRequestSequence = useRef(createRequestSequence()).current;
   const confirmationDialog = useRef<HTMLElement | null>(null);
+
+  const sheetOpen = Boolean(detailLoading || detail);
+
+  useTelegramBackButton(Boolean(formMode) && !sheetOpen && !confirmation, () => {
+    setFormMode(null);
+  });
+
+  useEffect(() => {
+    onOverlayChange?.(sheetOpen || Boolean(confirmation) || Boolean(formMode));
+    return () => onOverlayChange?.(false);
+  }, [sheetOpen, confirmation, formMode, onOverlayChange]);
 
   async function loadGoals() {
     const request = goalsRequestSequence.next();
@@ -412,6 +942,18 @@ export function GoalsScreen({ mode }: { mode: ApiMode }) {
       mounted.current = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!initialIntent) return;
+    if (initialIntent.kind === 'create') {
+      setFormMode('create');
+      setSuccess('');
+      onIntentConsumed?.();
+    } else if (initialIntent.kind === 'detail') {
+      void openDetail(initialIntent.goalId);
+      onIntentConsumed?.();
+    }
+  }, [initialIntent]);
 
   useEffect(() => {
     if (!confirmation || !confirmationDialog.current) return;
@@ -449,21 +991,28 @@ export function GoalsScreen({ mode }: { mode: ApiMode }) {
     };
   }, [confirmation]);
 
-  async function mutate(action: () => Promise<unknown>, message: string) {
+  async function mutate<T>(action: () => Promise<T>, message: string | ((result: T) => string)) {
     await runMutation(async () => {
       setBusy(true);
       setLoadError('');
       setSuccess('');
+      setPlanNotices([]);
       try {
-        await action();
+        const result = await action();
+        const resolvedMessage = typeof message === 'function' ? message(result) : message;
         setFormMode(null);
         setConfirmation(null);
         detailRequestSequence.next();
         setDetail(null);
-        setSuccess(message);
+        setSuccess(resolvedMessage);
+        hapticNotification('success');
+        showToast(resolvedMessage, 'success');
         await loadGoals();
       } catch (error) {
-        setLoadError(errorMessage(error));
+        const msg = errorMessage(error);
+        setLoadError(msg);
+        hapticNotification('error');
+        showToast(msg, 'error');
       } finally {
         setBusy(false);
       }
@@ -471,6 +1020,7 @@ export function GoalsScreen({ mode }: { mode: ApiMode }) {
   }
 
   async function openDetail(goalId: string) {
+    hapticImpact('light');
     const request = detailRequestSequence.next();
     setDetailLoading(true);
     setLoadError('');
@@ -478,7 +1028,11 @@ export function GoalsScreen({ mode }: { mode: ApiMode }) {
       const result = await api.getGoal(goalId);
       if (mounted.current && detailRequestSequence.isCurrent(request)) setDetail(result);
     } catch (error) {
-      if (mounted.current && detailRequestSequence.isCurrent(request)) setLoadError(errorMessage(error));
+      if (mounted.current && detailRequestSequence.isCurrent(request)) {
+        const msg = errorMessage(error);
+        setLoadError(msg);
+        showToast(msg, 'error');
+      }
     } finally {
       if (mounted.current && detailRequestSequence.isCurrent(request)) setDetailLoading(false);
     }
@@ -505,7 +1059,7 @@ export function GoalsScreen({ mode }: { mode: ApiMode }) {
         <div>
           <p className="goaly-page-banner-eyebrow">Rejalaringiz</p>
           <h1>Maqsadlar</h1>
-          <p>Shaxsiy maqsadlaringizni yarating, yo‘nalishlar bo‘yicha kuzating va bosqichma-bosqich amalga oshiring.</p>
+          <p>Shaxsiy maqsadlaringizni yarating, avtomatik reja tuzing va bosqichma-bosqich kuzating.</p>
           {isDemoMode(mode) && (
             <div className="mt-3">
               <DemoLabel>Demo rejimi — o‘zgarishlar jonli saqlanadi</DemoLabel>
@@ -515,6 +1069,7 @@ export function GoalsScreen({ mode }: { mode: ApiMode }) {
 
         <Button
           onClick={() => {
+            hapticImpact('light');
             setFormMode('create');
             setSuccess('');
           }}
@@ -539,7 +1094,10 @@ export function GoalsScreen({ mode }: { mode: ApiMode }) {
               aria-pressed={filter === key}
               className={`goaly-pill-tab ${filter === key ? 'active' : ''}`}
               key={key}
-              onClick={() => setFilter(key)}
+              onClick={() => {
+                hapticSelection();
+                setFilter(key);
+              }}
               type="button"
             >
               {label}
@@ -556,6 +1114,16 @@ export function GoalsScreen({ mode }: { mode: ApiMode }) {
               Yopish
             </button>
           </div>
+        </StatusBanner>
+      )}
+
+      {planNotices.length > 0 && (
+        <StatusBanner title="Reja bo‘yicha eslatma" tone="info">
+          <ul className="list-inside list-disc space-y-1 text-xs">
+            {planNotices.map((item, idx) => (
+              <li key={idx}>{item}</li>
+            ))}
+          </ul>
         </StatusBanner>
       )}
 
@@ -583,13 +1151,25 @@ export function GoalsScreen({ mode }: { mode: ApiMode }) {
             initial={formMode === 'create' ? undefined : goals.find((goal) => goal.id === formMode)}
             onCancel={() => setFormMode(null)}
             onSubmit={(values) =>
-              mutate(
-                () =>
-                  formMode === 'create'
-                    ? api.createGoal(values as CreateGoalInput)
-                    : api.updateGoal(formMode, values as UpdateGoalRequest),
-                formMode === 'create' ? 'Yangi maqsad muvaffaqiyatli yaratildi.' : 'Maqsad yangilandi.',
-              )
+              formMode === 'create'
+                ? mutate<CreateGoalResponse>(
+                    async () => {
+                      const created = await api.createGoal(values as CreateGoalInput);
+                      if (created.notices?.length) setPlanNotices(created.notices);
+                      return created;
+                    },
+                    (created) => {
+                      const taskCount = created.tasks.length;
+                      const msCount = created.milestones.length;
+                      return taskCount > 0 || msCount > 0
+                        ? `Maqsad yaratildi: ${taskCount} ta vazifa va ${msCount} ta bosqich qo‘shildi.`
+                        : 'Yangi maqsad muvaffaqiyatli yaratildi.';
+                    },
+                  )
+                : mutate(
+                    () => api.updateGoal(formMode, values as UpdateGoalRequest),
+                    'Maqsad yangilandi.',
+                  )
             }
           />
         </section>
@@ -609,7 +1189,7 @@ export function GoalsScreen({ mode }: { mode: ApiMode }) {
                 <span>Birinchi maqsadni yaratish</span>
               </Button>
             }
-            description="O‘qish, til o‘rganish, yugurish, jamg‘arma yoki biznes yo‘nalishida birinchi maqsadingizni yarating."
+            description="O‘qish, til o‘rganish, yugurish, jamg‘arma yoki biznes yo‘nalishida birinchi maqsadingizni yarating — kunlik vazifalar avtomatik tuziladi."
             icon={<TargetIcon className="size-5" />}
             title="Hali maqsad yo‘q"
           />
@@ -708,75 +1288,24 @@ export function GoalsScreen({ mode }: { mode: ApiMode }) {
         </div>
       )}
 
-      {(detailLoading || detail) && (
-        <section aria-label="Maqsad tafsilotlari" className="goaly-card">
-          {detailLoading ? (
-            <Skeleton className="h-28 w-full" />
-          ) : (
-            detail && (
-              <>
-                <div className="goaly-card-heading">
-                  <div>
-                    <p className="text-xs font-semibold tracking-wider text-[var(--goaly-orange)] uppercase">
-                      Maqsad tafsilotlari
-                    </p>
-                    <h2 className="mt-1">{detail.goal.title}</h2>
-                  </div>
-                  <Button onClick={closeDetail} size="sm" variant="ghost">
-                    Yopish
-                  </Button>
-                </div>
-
-                <div className="goaly-kpi-grid mb-5">
-                  <div className="goaly-kpi-card">
-                    <div>
-                      <p className="goaly-kpi-label">Progress</p>
-                      <p className="goaly-kpi-value">{Math.round(detail.metrics.progress_percent)}%</p>
-                    </div>
-                  </div>
-                  <div className="goaly-kpi-card">
-                    <div>
-                      <p className="goaly-kpi-label">Qolgan muddat</p>
-                      <p className="goaly-kpi-value">{detail.metrics.days_remaining} kun</p>
-                    </div>
-                  </div>
-                  <div className="goaly-kpi-card">
-                    <div>
-                      <p className="goaly-kpi-label">Seriya</p>
-                      <p className="goaly-kpi-value">{detail.metrics.streak_days} kun</p>
-                    </div>
-                  </div>
-                </div>
-
-                <h3 className="text-sm font-bold text-[var(--goaly-text)]">Bosqichlar (Milestones)</h3>
-                {detail.milestones.length ? (
-                  <ol className="mt-3 space-y-2">
-                    {detail.milestones.map((milestone) => (
-                      <li
-                        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--goaly-border)] bg-[var(--goaly-surface)] px-4 py-3 text-sm"
-                        key={milestone.id}
-                      >
-                        <div>
-                          <p className="font-semibold text-[var(--goaly-text)]">{milestone.title}</p>
-                          {milestone.target_date && (
-                            <p className="mt-0.5 text-xs text-[var(--goaly-muted)]">
-                              Muddat: {formatCompactDeadline(milestone.target_date)}
-                            </p>
-                          )}
-                        </div>
-                        <Badge tone={milestone.status === 'completed' ? 'success' : 'neutral'}>
-                          {milestone.status === 'completed' ? 'Bajarildi' : 'Rejada'}
-                        </Badge>
-                      </li>
-                    ))}
-                  </ol>
-                ) : (
-                  <p className="mt-2 text-sm text-[var(--goaly-muted)]">Bu maqsad uchun bosqichlar yo‘q.</p>
-                )}
-              </>
+      {sheetOpen && (
+        <GoalDetailSheet
+          busy={busy}
+          detail={detail}
+          loading={detailLoading}
+          onChangeStatus={(goalId, nextStatus) =>
+            mutate(
+              () => api.updateGoal(goalId, { status: nextStatus }),
+              nextStatus === 'completed'
+                ? 'Tabriklaymiz! Maqsad yakunlandi.'
+                : nextStatus === 'paused'
+                  ? 'Maqsad vaqtincha to‘xtatildi.'
+                  : 'Maqsad yana faollashtirildi.',
             )
-          )}
-        </section>
+          }
+          onClose={closeDetail}
+          onEdit={(goalId) => setFormMode(goalId)}
+        />
       )}
 
       {confirmation && (

@@ -1,5 +1,19 @@
 import type { TelegramServerlessSurface } from '../api/telegram-adapter.js';
 
+export interface TelegramBackButtonSurface {
+  isVisible?: boolean;
+  show?: () => void;
+  hide?: () => void;
+  onClick?: (callback: () => void) => void;
+  offClick?: (callback: () => void) => void;
+}
+
+export interface TelegramHapticFeedbackSurface {
+  impactOccurred?: (style: 'light' | 'medium' | 'heavy' | 'rigid' | 'soft') => void;
+  notificationOccurred?: (type: 'error' | 'success' | 'warning') => void;
+  selectionChanged?: () => void;
+}
+
 export interface TelegramWebAppSurface {
   Serverless?: TelegramServerlessSurface;
   initData?: string;
@@ -14,6 +28,8 @@ export interface TelegramWebAppSurface {
   offEvent?: (eventType: string, handler: () => void) => void;
   setHeaderColor?: (color: string) => void;
   setBackgroundColor?: (color: string) => void;
+  BackButton?: TelegramBackButtonSurface;
+  HapticFeedback?: TelegramHapticFeedbackSurface;
 }
 
 export interface TelegramRuntimeSnapshot {
@@ -83,4 +99,28 @@ export function isTelegramInitDataAvailable(
   webApp: TelegramWebAppSurface | undefined,
 ): boolean {
   return typeof webApp?.initData === 'string' && webApp.initData.trim().length > 0;
+}
+
+export function hapticSelection(): void {
+  try {
+    getTelegramWebApp()?.HapticFeedback?.selectionChanged?.();
+  } catch {
+    // Graceful no-op outside Telegram
+  }
+}
+
+export function hapticImpact(style: 'light' | 'medium' | 'heavy' = 'light'): void {
+  try {
+    getTelegramWebApp()?.HapticFeedback?.impactOccurred?.(style);
+  } catch {
+    // Graceful no-op outside Telegram
+  }
+}
+
+export function hapticNotification(type: 'success' | 'warning' | 'error'): void {
+  try {
+    getTelegramWebApp()?.HapticFeedback?.notificationOccurred?.(type);
+  } catch {
+    // Graceful no-op outside Telegram
+  }
 }
