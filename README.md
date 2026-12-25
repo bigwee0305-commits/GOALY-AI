@@ -1,21 +1,32 @@
 # GOALY AI
 
-GOALY AI — Telegram Bot va Telegram Mini App orqali shaxsiy maqsadlarni rejalashtirish va kuzatish loyihasi. Frontend, Telegram Serverless endpoint/task kodi va kelajakdagi Hono API scaffold'i bitta monorepoda saqlanadi.
+GOALY AI — Telegram Bot va Telegram Mini App orqali shaxsiy maqsadlarni yaratish, deterministik rejalashtirish, kunlik check-in va avtomatik eslatmalar bilan kuzatish platformasi.
 
 ## Loyiha tuzilmasi (Monorepo)
 
 ```text
 GOALY-AI/
 ├── apps/
-│   ├── web/        # Telegram Mini App (React + Vite + TypeScript + Tailwind CSS)
-│   └── api/        # Hono/Cloudflare Workers health API va PostgreSQL/Neon scaffold'i
-├── tgcloud/        # Joriy Mini App endpointlari, SQLite schema va reminder tasklari
+│   ├── web/        # Telegram Mini App (React + Vite + TypeScript + Tailwind CSS, Dark/Light UI)
+│   └── api/        # Production backend (Cloudflare Workers + Hono + D1 SQLite + Bot Webhook + Cron)
+├── tgcloud/        # Telegram Serverless muqobil runtime modullari (waitlist ochilganda foydalanish uchun)
 ├── packages/
-│   └── shared/     # Frontend va Backend o‘rtasida umumiy TypeScript tiplari va konstantalar
-└── docs/           # Arxitektura, fazalar va release hujjatlari
+│   └── shared/     # Frontend va Backend o‘rtasida umumiy Zod sxemalari, TypeScript tiplari va konstantalar
+├── tools/
+│   ├── local-bot/  # Lokal long-polling Telegram bot runner (Node.js 24)
+│   └── setup-cloudflare-bot.mjs  # Telegram webhook, buyruqlar va Mini App menyusini ulash skripti
+└── docs/           # Arxitektura, Cloudflare deploy va texnik hujjatlar
 ```
 
-Mini App'ning joriy API yo'li Telegram Serverless endpointlari orqali ishlaydi. `apps/api` hozircha Mini App endpointlarining production backend'i emas; uning PostgreSQL migratsiyalarini `tgcloud` SQLite bazasiga qo'llamang. Arxitektura va release cheklovlari uchun [release readiness audit](docs/release-readiness.md) ni ko'ring.
+## Asosiy imkoniyatlar
+
+- **Mini App Frontend (`apps/web`):** Modern Gradient Dark/Light dizayn, 5 asosiy ekran (Bosh sahifa, Maqsadlar, Vazifalar, Statistika, Profil/Sozlamalar), 4 ta API rejimi (`mock`, `demo`, `http`, `telegram`).
+- **Cloudflare Workers + D1 Backend (`apps/api`):**
+  - Rasmiy Telegram Mini App `initData` HMAC-SHA256 tekshiruvi va 12 soatlik HS256 JWT sessiya (`POST /api/v1/auth/telegram`).
+  - To‘liq CRUD va deterministik planning engine: `profile`, `goals`, `milestones`, `tasks`, `check-ins` (idempotency + atomic progress recompute), `stats/overview`.
+  - Telegram Bot Webhook (`POST /api/v1/telegram/webhook`): `/start`, `/app`, `/today`, `/goals`, `/stats`, `/settings`, `/help` va inline tezkor check-in / sozlama tugmalari.
+  - Cloudflare Cron (`*/15 * * * *`): AT-MOST-ONCE kunlik va haftalik eslatmalar yuborish hamda stale lease tozalash.
+- **Cloudflare Deploy qo‘llanmasi:** Barcha production sozlash qadamlari [docs/cloudflare-deployment.md](docs/cloudflare-deployment.md) faylida batafsil yozilgan.
 
 ## Talablar
 
@@ -39,18 +50,39 @@ npm.cmd run dev:web
 ```
 Default manzil: `http://localhost:5173`
 
-### Hono API scaffold'i (Cloudflare Workers — Wrangler)
+Demo rejimida (boyitilgan namuna ma’lumotlari bilan) ishga tushirish:
+```powershell
+$env:VITE_GOALY_API_MODE = "demo"
+npm.cmd run dev:web
+```
+
+### Cloudflare Workers API (Lokal Wrangler dev)
 ```powershell
 npm.cmd run dev:api
 ```
 Default manzil: `http://127.0.0.1:8787`
-Bu lokal health-only scaffold; Telegram Mini App endpointlari bu serverda mavjud emas. Health endpointlar:
-- `GET http://127.0.0.1:8787/health`
-- `GET http://127.0.0.1:8787/api/v1/health`
+Asosiy endpointlar:
+- `GET /api/v1/health`
+- `POST /api/v1/auth/telegram`
+- `GET /api/v1/profile`, `PATCH /api/v1/profile/settings`
+- `GET/POST /api/v1/goals`, `GET/PATCH/DELETE /api/v1/goals/:id`
+- `GET /api/v1/tasks/today`, `POST /api/v1/tasks`, `PATCH/DELETE /api/v1/tasks/:id`
+- `POST /api/v1/goals/:id/check-ins`, `PATCH/DELETE /api/v1/check-ins/:id`
+- `GET /api/v1/stats/overview`
+- `POST /api/v1/telegram/webhook`
 
-### Local Telegram bot runner (Node.js 24)
+### Telegram Bot Webhook ulash (Cloudflare deploydan so‘ng)
+```powershell
+npm.cmd run bot:webhook -- --dry-run
+npm.cmd run bot:webhook
+```
+To‘liq ko‘rsatma: [docs/cloudflare-deployment.md](docs/cloudflare-deployment.md).
 
-`npm.cmd run bot:local` starts a separate long-polling development runner. See [local bot runner instructions](docs/local-bot-runner.md) for protected environment configuration, webhook conflict behavior, and limitations. It is not part of the Telegram Serverless deployment runtime.
+### Lokal Telegram bot runner (ixtiyoriy long-polling)
+```powershell
+npm.cmd run bot:local
+```
+Batafsil: [docs/local-bot-runner.md](docs/local-bot-runner.md).
 
 ## Tekshiruv va Build buyruqlari
 
@@ -58,18 +90,21 @@ Bu lokal health-only scaffold; Telegram Mini App endpointlari bu serverda mavjud
 # Barcha workspace'larda TypeScript tekshiruvi
 npm.cmd run typecheck
 
-# Barcha workspace'larda testlarni ishga tushirish
+# Barcha workspace'lar va tgcloud testlari
 npm.cmd test
 
-# Barcha loyihalarni build qilish
+# Barcha loyihalarni build qilish (shared + web + api wrangler dry-run)
 npm.cmd run build
 ```
 
 ## Muhit o‘zgaruvchilari
 
-- Lokal web mock rejimi: `apps/web/.env.example` dagi `VITE_GOALY_API_MODE=mock`. Mock ma'lumotlar faqat xotirada va demo uchun.
-- `telegram` rejimi Mini App ichidagi Telegram Serverless SDK'ni talab qiladi; real Telegram runtime brauzerda tasdiqlanmagan.
-- `apps/api/.dev.vars.example` dagi `DATABASE_URL`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` va `JWT_SECRET` izohlarda berilgan kelajakdagi Hono API scaffold'i uchun. Joriy `tgcloud` endpoint runtime'i ularni talab qilmaydi.
-- `tgcloud` CLI deploy ruxsati alohida CLI credential'i yoki CI'da `TGCLOUD_TOKEN` talab qiladi. Tokenni repoga yoki `VITE_` o'zgaruvchilariga qo'ymang. Ushbu auditda credential qiymatlari ko'rilmadi.
-
-Haqiqiy cloud deploy, Telegram initData tekshiruvi, bot bog'lanishi, scheduled tasklar va serverless DB xatti-harakati staging'da tekshirilmagan. Lokal testlar bu tekshiruv o'rnini bosmaydi.
+- **Frontend (`apps/web/.env.example`):**
+  - `VITE_GOALY_API_MODE=mock` — lokal development mock ma’lumotlari.
+  - `VITE_GOALY_API_MODE=demo` — ommaviy brauzer demo rejimi (masalan, Cloudflare Pages preview).
+  - `VITE_GOALY_API_MODE=http` + `VITE_API_BASE_URL=https://goaly-api.<subdomain>.workers.dev` — real Cloudflare Workers + D1 production rejimi.
+  - `VITE_GOALY_API_MODE=telegram` — Telegram Serverless SDK rejimi.
+- **Backend (`apps/api/.dev.vars.example` va Cloudflare Worker Secrets):**
+  - `BOT_TOKEN`, `JWT_SECRET`, `TELEGRAM_WEBHOOK_SECRET` (production’da `npx.cmd wrangler secret put` orqali saqlanadi).
+  - `APP_ENV`, `MINI_APP_URL`, `CORS_ORIGIN` (`apps/api/wrangler.toml` `[vars]` ichida).
+  - Hech qachon maxfiy kalit yoki tokenni Git’ga yoki `VITE_*` o‘zgaruvchilariga yozmang.
