@@ -102,27 +102,27 @@ describe('Full GOALY AI REST API integration over D1', () => {
     const taskId = created.data.tasks[0]!.id;
 
     // 2. Reject planning_mode='ai' cleanly in MVP
-    const aiRes = await app.request(
+    const invalidDateRes = await app.request(
       '/api/v1/goals',
       {
         method: 'POST',
         headers: aliceHeaders,
         body: JSON.stringify({
-          title: 'AI test',
+          title: 'Invalid deadline test',
           goal_type: 'reading',
           metric_mode: 'cumulative',
           metric_direction: 'increase',
           unit: 'sahifa',
           start_value: 0,
           target_value: 100,
-          start_date: '2026-12-01',
-          deadline_date: '2026-12-30',
-          planning_mode: 'ai',
+          start_date: '2026-12-30',
+          deadline_date: '2026-12-01',
+          planning_mode: 'rule-based',
         }),
       },
       env,
     );
-    expect(aiRes.status).toBe(400);
+    expect(invalidDateRes.status).toBe(400);
 
     // 3. List goals & verify Bob cannot see or access Alice's goal (IDOR protection)
     const listRes = await app.request('/api/v1/goals?limit=20', { headers: aliceHeaders }, env);

@@ -14,3 +14,7 @@ MINI_APP_URL=https://goaly-ai.pages.dev
 
 # Telegram setWebhook secret_token qiymati (X-Telegram-Bot-Api-Secret-Token tekshiruvi)
 # TELEGRAM_WEBHOOK_SECRET=
+
+# Gemini API kaliti (https://aistudio.google.com/apikey) — AI Interview, Coach va Bot NLU uchun
+# GEMINI_API_KEY=
+# GEMINI_MODEL=gemini-helium

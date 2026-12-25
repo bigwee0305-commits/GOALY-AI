@@ -1,4 +1,13 @@
-import { APP_NAME, DEFAULT_LANGUAGE_CODE, uuidSchema } from '@goaly/shared';
+import {
+  APP_NAME,
+  createModeScopedCheckInSchema,
+  DEFAULT_LANGUAGE_CODE,
+  uuidSchema,
+  type MetricMode,
+} from '@goaly/shared';
+import { decodeAiCheckInCallback, parseBotFreeText } from '../ai/bot-nlu.js';
+import { generateAiCoachAdvice } from '../ai/coach.js';
+import type { GeminiClient } from '../ai/gemini-client.js';
 import { toPublicUser } from '../auth/middleware.js';
 import type { D1Database, D1Row } from '../db/d1.js';
 import {
@@ -46,6 +55,7 @@ export const WORKER_BOT_COMMANDS = [
   { command: 'today', description: 'Bugungi vazifalar va tezkor qayd' },
   { command: 'goals', description: 'Faol maqsadlar va progress' },
   { command: 'stats', description: 'Statistika va seriya (streak)' },
+  { command: 'coach', description: 'AI Murabbiy (Gemini) shaxsiy tahlili' },
   { command: 'settings', description: 'Eslatmalar va profil sozlamalari' },
   { command: 'help', description: 'Yordam va buyruqlar ro‘yxati' },
 ] as const;
@@ -331,9 +341,12 @@ function mainKeyboard(miniAppUrl: string | null): TelegramInlineKeyboardMarkup {
   ]);
   rows.push([
     { text: '📊 Statistika', callback_data: 'goaly:stats' },
-    { text: '⚙️ Sozlamalar', callback_data: 'goaly:settings' },
+    { text: '✨ AI Murabbiy', callback_data: 'goaly:coach' },
   ]);
-  rows.push([{ text: '❓ Yordam', callback_data: 'goaly:help' }]);
+  rows.push([
+    { text: '⚙️ Sozlamalar', callback_data: 'goaly:settings' },
+    { text: '❓ Yordam', callback_data: 'goaly:help' },
+  ]);
   return { inline_keyboard: rows };
 }
 
@@ -438,8 +451,11 @@ function formatHelpText(): string {
     '• /today — Bugungi vazifalar va bir bosishda bajarish',
     '• /goals — Faol maqsadlar va progress',
     '• /stats — 7 kunlik statistika va seriya (streak)',
+    '• /coach — Gemini AI shaxsiy murabbiy tahlili',
     '• /settings — Eslatmalar va haftalik xulosa sozlamalari',
     '• /help — Ushbu qo‘llanma',
+    '',
+    '💡 Oddiy gap ham yozishingiz mumkin (masalan: “Bugun 20 sahifa o‘qidim”) — AI vazifangizni topib tasdiqlash tugmasini chiqaradi.',
   ].join('\n');
 }
 
@@ -492,12 +508,13 @@ export async function handleTelegramWebhookUpdate(
     db: D1Database;
     botApi: TelegramBotApi;
     miniAppUrl: string | null;
+    geminiClient?: GeminiClient | null;
     now?: Date;
   },
 ): Promise<WebhookHandleResult> {
   const now = deps.now ?? new Date();
   const nowIso = now.toISOString();
-  const { db, botApi, miniAppUrl } = deps;
+  const { db, botApi, miniAppUrl, geminiClient = null } = deps;
 
   if (update.message?.chat?.id && update.message.from) {
     const user = await upsertBotUser(db, update.message.from, nowIso);
@@ -635,6 +652,32 @@ export async function handleTelegramWebhookUpdate(
       return { handled: true, kind: 'message', action: '/app', user_id: user.id };
     }
 
+    if (command === '/coach') {
+      const advice = await generateAiCoachAdvice({
+        db,
+        user,
+        focus: 'daily',
+        geminiClient,
+        now,
+      });
+      const text = [
+        `✨ ${advice.headline}`,
+        '',
+        advice.summary,
+        '',
+        '📌 Bugungi asosiy qadamlar:',
+        ...advice.action_items.map((item, idx) => `${idx + 1}. ${item}`),
+        '',
+        `💬 ${advice.encouragement}`,
+      ].join('\n');
+      await botApi.sendMessage({
+        chat_id: chatId,
+        text,
+        reply_markup: mainKeyboard(miniAppUrl),
+      });
+      return { handled: true, kind: 'message', action: '/coach', user_id: user.id };
+    }
+
     if (command === '/help') {
       await botApi.sendMessage({
         chat_id: chatId,
@@ -644,9 +687,67 @@ export async function handleTelegramWebhookUpdate(
       return { handled: true, kind: 'message', action: '/help', user_id: user.id };
     }
 
+    // Free-text natural language understanding via Gemini AI (when text is not a slash command)
+    if (!command && typeof update.message.text === 'string' && update.message.text.trim().length > 0 && geminiClient) {
+      const [today, goalRows] = await Promise.all([
+        loadTodayTasks(db, user.id, user.timezone, now),
+        goalRepo.listAllNonArchivedForUser(user.id),
+      ]);
+      const activeGoals = goalRows
+        .filter((g) => String(g.status) === 'active')
+        .map((g) => ({
+          id: String(g.id),
+          title: String(g.title),
+          metric_mode: String(g.metric_mode) as MetricMode,
+          unit: String(g.unit),
+          current_value: Number(g.current_value ?? 0),
+          target_value: Number(g.target_value ?? 0),
+        }));
+      const nlu = await parseBotFreeText({
+        text: update.message.text,
+        userFirstName: user.first_name,
+        todayDate: today.date,
+        activeGoals,
+        todayTasks: today.items.map((item) => ({
+          id: item.id,
+          goal_id: item.goal_id,
+          title: item.title,
+          progress_mode: item.progress_mode,
+          target_amount: item.target_amount,
+          unit: item.unit,
+        })),
+        geminiClient,
+      });
+
+      if (nlu?.intent === 'check_in') {
+        await botApi.sendMessage({
+          chat_id: chatId,
+          text: nlu.confirmation_text,
+          reply_markup: {
+            inline_keyboard: [
+              [
+                { text: '✅ Tasdiqlash', callback_data: nlu.callback_data },
+                { text: '❌ Bekor qilish', callback_data: 'g:x' },
+              ],
+            ],
+          },
+        });
+        return { handled: true, kind: 'message', action: 'ai:nlu_confirm', user_id: user.id };
+      }
+
+      if (nlu?.intent === 'coach_reply' || nlu?.intent === 'create_goal_hint') {
+        await botApi.sendMessage({
+          chat_id: chatId,
+          text: `✨ ${nlu.reply}`,
+          reply_markup: mainKeyboard(miniAppUrl),
+        });
+        return { handled: true, kind: 'message', action: `ai:${nlu.intent}`, user_id: user.id };
+      }
+    }
+
     await botApi.sendMessage({
       chat_id: chatId,
-      text: 'Buyruq tanilmadi. Mini App uchun /app, bugungi vazifalar uchun /today yoki yordam uchun /help yuboring.',
+      text: 'Buyruq tanilmadi. Mini App uchun /app, bugungi vazifalar uchun /today, AI murabbiy uchun /coach yoki yordam uchun /help yuboring.',
       reply_markup: mainKeyboard(miniAppUrl),
     });
     return { handled: true, kind: 'message', action: 'fallback', user_id: user.id };
@@ -670,7 +771,13 @@ export async function handleTelegramWebhookUpdate(
       return { handled: true, kind: 'callback_query', action: 'goaly:today', user_id: user.id };
     }
 
-    if (data === 'goaly:goals' || data === 'goaly:stats' || data === 'goaly:settings' || data === 'goaly:help') {
+    if (
+      data === 'goaly:goals' ||
+      data === 'goaly:stats' ||
+      data === 'goaly:coach' ||
+      data === 'goaly:settings' ||
+      data === 'goaly:help'
+    ) {
       const syntheticCommand = `/${data.slice('goaly:'.length)}`;
       await botApi.answerCallbackQuery({ callback_query_id: cb.id });
       await handleTelegramWebhookUpdate(
@@ -678,6 +785,107 @@ export async function handleTelegramWebhookUpdate(
         deps,
       );
       return { handled: true, kind: 'callback_query', action: data, user_id: user.id };
+    }
+
+    if (data === 'g:x') {
+      await botApi.answerCallbackQuery({ callback_query_id: cb.id, text: 'Bekor qilindi' });
+      await botApi.sendMessage({
+        chat_id: chatId,
+        text: '❌ Qayd bekor qilindi. Kerak bo‘lsa yangi xabar yozing yoki /today dan foydalaning.',
+        reply_markup: mainKeyboard(miniAppUrl),
+      });
+      return { handled: true, kind: 'callback_query', action: 'ai:cancel', user_id: user.id };
+    }
+
+    if (data.startsWith('g:c:')) {
+      const decoded = decodeAiCheckInCallback(data);
+      if (!decoded) {
+        await botApi.answerCallbackQuery({ callback_query_id: cb.id, text: 'Qayd ma’lumoti noto‘g‘ri' });
+        return { handled: true, kind: 'callback_query', action: 'ai:checkin_invalid', user_id: user.id };
+      }
+
+      const goalRepo = createGoalRepository(db);
+      const taskRepo = createTaskRepository(db);
+      const checkInRepo = createCheckInRepository(db);
+      const { date } = getLocalDateParts(now, user.timezone);
+
+      let goalRow: D1Row | null = null;
+      let taskRow: D1Row | null = null;
+
+      if (decoded.targetKind === 't') {
+        taskRow = await taskRepo.findByIdForUser(user.id, decoded.targetId);
+        if (taskRow) {
+          goalRow = await goalRepo.findByIdForUser(user.id, String(taskRow.goal_id));
+        }
+      } else {
+        goalRow = await goalRepo.findByIdForUser(user.id, decoded.targetId);
+      }
+
+      if (!goalRow) {
+        await botApi.answerCallbackQuery({
+          callback_query_id: cb.id,
+          text: 'Maqsad yoki vazifa topilmadi',
+        });
+        return { handled: true, kind: 'callback_query', action: 'ai:checkin_not_found', user_id: user.id };
+      }
+
+      const mode: MetricMode = taskRow
+        ? (String(taskRow.progress_mode) as MetricMode)
+        : (String(goalRow.metric_mode) as MetricMode);
+      const payload = {
+        task_id: taskRow ? String(taskRow.id) : null,
+        status: decoded.status,
+        value_delta: mode === 'cumulative' && decoded.status !== 'skipped' ? decoded.value : null,
+        recorded_value: mode === 'measurement' && decoded.status === 'done' ? decoded.value : null,
+        note: null,
+        occurred_on: date,
+        idempotency_key: crypto.randomUUID(),
+      };
+      const validated = createModeScopedCheckInSchema(mode).safeParse(payload);
+      if (!validated.success) {
+        await botApi.answerCallbackQuery({
+          callback_query_id: cb.id,
+          text: 'Qiymat maqsad turiga mos emas',
+        });
+        return { handled: true, kind: 'callback_query', action: 'ai:checkin_invalid_payload', user_id: user.id };
+      }
+
+      const inserted = await checkInRepo.insertAtomicForUser({
+        id: crypto.randomUUID(),
+        user_id: user.id,
+        goal_id: String(goalRow.id),
+        task_id: validated.data.task_id,
+        task_title_snapshot: taskRow ? String(taskRow.title) : null,
+        entry_type: mode,
+        occurred_on: validated.data.occurred_on,
+        status: validated.data.status,
+        value_delta: validated.data.value_delta,
+        recorded_value: validated.data.recorded_value,
+        note: validated.data.note,
+        idempotency_key: `tgcb-${cb.id}`,
+        created_at: nowIso,
+        updated_at: nowIso,
+      });
+
+      const updatedGoal = await goalRepo.recomputeCurrentValueAtomic(user.id, String(goalRow.id), {
+        now: nowIso,
+      });
+      const pct = updatedGoal ? computeGoalProgressPercent(updatedGoal) : 0;
+      const targetLabel = taskRow ? String(taskRow.title) : String(goalRow.title);
+
+      await botApi.answerCallbackQuery({
+        callback_query_id: cb.id,
+        text: inserted.inserted ? 'Progress saqlandi ✅' : 'Avval saqlangan ✅',
+      });
+      await botApi.sendMessage({
+        chat_id: chatId,
+        text: [
+          `✅ “${targetLabel}” uchun qayd saqlandi!`,
+          `🎯 ${String(goalRow.title)}: ${renderBar(pct)}`,
+        ].join('\n'),
+        reply_markup: mainKeyboard(miniAppUrl),
+      });
+      return { handled: true, kind: 'callback_query', action: 'ai:checkin_confirmed', user_id: user.id };
     }
 
     if (data === 'goaly:toggle_reminder' || data === 'goaly:toggle_weekly') {

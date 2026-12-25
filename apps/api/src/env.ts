@@ -12,8 +12,11 @@ export interface AppBindings {
   BOT_TOKEN?: string;
   JWT_SECRET?: string;
   TELEGRAM_WEBHOOK_SECRET?: string;
-  /** Optional test-only fetch injection */
+  GEMINI_API_KEY?: string;
+  GEMINI_MODEL?: string;
+  /** Optional test-only fetch injections */
   TELEGRAM_FETCH?: typeof fetch;
+  GEMINI_FETCH?: typeof fetch;
 }
 
 export interface AppVariables {

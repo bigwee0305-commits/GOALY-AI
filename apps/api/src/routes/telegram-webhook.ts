@@ -5,12 +5,13 @@ import { getD1Database } from '../db/d1.js';
 import type { AppEnv } from '../env.js';
 import { createWorkerTelegramApi } from '../telegram/bot-api.js';
 import { handleTelegramWebhookUpdate, type TelegramUpdate } from '../telegram/webhook-handler.js';
+import { resolveGeminiClient } from './ai.js';
 
 export const telegramWebhookRoutes = new Hono<AppEnv>();
 
 telegramWebhookRoutes.post('/telegram/webhook', async (c) => {
-  const expectedSecret = c.env?.TELEGRAM_WEBHOOK_SECRET;
-  const botToken = c.env?.BOT_TOKEN;
+  const expectedSecret = c.env?.TELEGRAM_WEBHOOK_SECRET?.trim();
+  const botToken = c.env?.BOT_TOKEN?.trim();
   if (!expectedSecret || !botToken || !c.env?.DB) {
     const payload: ApiErrorResponse = {
       ok: false,
@@ -53,10 +54,12 @@ telegramWebhookRoutes.post('/telegram/webhook', async (c) => {
 
   const db = getD1Database(c.env);
   const botApi = createWorkerTelegramApi(botToken, c.env.TELEGRAM_FETCH ?? fetch);
+  const geminiClient = resolveGeminiClient(c.env);
   const result = await handleTelegramWebhookUpdate(update as TelegramUpdate, {
     db,
     botApi,
     miniAppUrl: c.env.MINI_APP_URL ?? null,
+    geminiClient,
   });
 
   return c.json({ ok: true, data: result }, 200);

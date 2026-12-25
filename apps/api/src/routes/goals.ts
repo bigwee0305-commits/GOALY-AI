@@ -15,6 +15,7 @@ import {
   type UpdateGoalResponse,
 } from '@goaly/shared';
 import { Hono } from 'hono';
+import { generateAiPlanForGoal } from '../ai/goal-interview.js';
 import { requireAuth } from '../auth/middleware.js';
 import { getD1Database, type D1Row } from '../db/d1.js';
 import {
@@ -24,6 +25,7 @@ import {
   createTaskRepository,
 } from '../db/repositories.js';
 import { resolvePlanningEngine } from '../domain/planner.js';
+import { resolveGeminiClient } from './ai.js';
 import {
   computeGoalMetrics,
   deriveCurrentValue,
@@ -91,25 +93,72 @@ goalRoutes.post('/goals', async (c) => {
   }
 
   const data = parsed.data;
-  const engine = resolvePlanningEngine(data.planning_mode);
-  if (!engine) {
-    return apiError(c, 400, 'INVALID_STATE', 'AI rejalashtirish MVP bosqichida hali yoqilmagan.');
-  }
+  const planGoalInput = {
+    title: data.title,
+    goal_type: data.goal_type,
+    metric_mode: data.metric_mode,
+    metric_direction: data.metric_direction,
+    unit: data.unit,
+    start_value: data.start_value,
+    target_value: data.target_value,
+    start_date: data.start_date,
+    deadline_date: data.deadline_date,
+    planning_config: data.planning_config,
+  };
 
-  const plan = data.auto_plan
-    ? engine.generatePlan({
-        title: data.title,
-        goal_type: data.goal_type,
-        metric_mode: data.metric_mode,
-        metric_direction: data.metric_direction,
-        unit: data.unit,
-        start_value: data.start_value,
-        target_value: data.target_value,
-        start_date: data.start_date,
-        deadline_date: data.deadline_date,
-        planning_config: data.planning_config,
-      })
-    : { milestones: [], tasks: [], notices: [] };
+  let plan: {
+    milestones: Array<{
+      title: string;
+      sort_order?: number;
+      target_value: number | null;
+      target_date: string | null;
+    }>;
+    tasks: Array<{
+      title: string;
+      recurrence_type: 'once' | 'daily' | 'weekly';
+      scheduled_weekdays: number[] | null;
+      weekly_target_count: number | null;
+      due_date: string | null;
+      target_amount: number | null;
+      unit: string | null;
+      progress_mode: 'cumulative' | 'measurement' | 'habit';
+      sort_order?: number;
+    }>;
+    notices: string[];
+  } = { milestones: [], tasks: [], notices: [] };
+
+  if (data.custom_plan) {
+    plan = {
+      milestones: data.custom_plan.milestones.map((m, idx) => ({
+        title: m.title,
+        sort_order: idx,
+        target_value: m.target_value,
+        target_date: m.target_date,
+      })),
+      tasks: data.custom_plan.tasks.map((t, idx) => ({
+        title: t.title,
+        recurrence_type: t.recurrence_type,
+        scheduled_weekdays: t.scheduled_weekdays,
+        weekly_target_count: t.weekly_target_count,
+        due_date: t.due_date,
+        target_amount: t.target_amount,
+        unit: t.unit,
+        progress_mode: t.progress_mode,
+        sort_order: idx,
+      })),
+      notices: data.custom_plan.notices,
+    };
+  } else if (data.auto_plan) {
+    if (data.planning_mode === 'ai') {
+      plan = await generateAiPlanForGoal(planGoalInput, resolveGeminiClient(c.env));
+    } else {
+      const engine = resolvePlanningEngine(data.planning_mode);
+      if (!engine) {
+        return apiError(c, 400, 'INVALID_STATE', 'Rejalashtirish rejimi qo‘llab-quvvatlanmaydi.');
+      }
+      plan = engine.generatePlan(planGoalInput);
+    }
+  }
 
   const user = c.get('authUser');
   const db = getD1Database(c.env);
@@ -323,11 +372,7 @@ goalRoutes.patch('/goals/:id', async (c) => {
   const updatedGoal = toPublicGoal(updatedRow);
   let recalculated = false;
   if (patch.recalculate_plan === true) {
-    const engine = resolvePlanningEngine(updatedGoal.planning_mode);
-    if (!engine) {
-      return apiError(c, 400, 'INVALID_STATE', 'AI rejalashtirish MVP bosqichida hali yoqilmagan.');
-    }
-    const plan = engine.generatePlan({
+    const recalcInput = {
       title: updatedGoal.title,
       goal_type: updatedGoal.goal_type,
       metric_mode: updatedGoal.metric_mode,
@@ -338,7 +383,11 @@ goalRoutes.patch('/goals/:id', async (c) => {
       start_date: updatedGoal.start_date,
       deadline_date: updatedGoal.deadline_date,
       planning_config: updatedGoal.planning_config,
-    });
+    };
+    const plan =
+      updatedGoal.planning_mode === 'ai'
+        ? await generateAiPlanForGoal(recalcInput, resolveGeminiClient(c.env))
+        : resolvePlanningEngine('rule-based')!.generatePlan(recalcInput);
     const milestoneRepo = createMilestoneRepository(db);
     await milestoneRepo.deletePendingByGoalForUser(user.id, goalId, now);
     await milestoneRepo.createBatch(

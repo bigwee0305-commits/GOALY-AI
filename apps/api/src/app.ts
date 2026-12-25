@@ -2,6 +2,7 @@ import type { ApiErrorResponse } from '@goaly/shared';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import type { AppEnv } from './env.js';
+import { aiRoutes } from './routes/ai.js';
 import { authRoutes } from './routes/auth.js';
 import { checkInRoutes } from './routes/check-ins.js';
 import { goalRoutes } from './routes/goals.js';
@@ -41,6 +42,7 @@ app.route('/api/v1', goalRoutes);
 app.route('/api/v1', taskRoutes);
 app.route('/api/v1', checkInRoutes);
 app.route('/api/v1', statsRoutes);
+app.route('/api/v1', aiRoutes);
 app.route('/api/v1', telegramWebhookRoutes);
 
 app.notFound((c) => {

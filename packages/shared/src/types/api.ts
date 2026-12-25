@@ -1,9 +1,16 @@
 import type { z } from 'zod';
 import type {
+  aiChatMessageSchema,
+  aiCoachFocusSchema,
+  aiCoachRequestSchema,
+  aiGoalInterviewRequestSchema,
+  aiPlannedMilestoneSchema,
+  aiPlannedTaskSchema,
   createCheckInRequestSchema,
   createGoalSchema,
   createMilestoneSchema,
   createTaskSchema,
+  customPlanSchema,
   listGoalsQuerySchema,
   resolvedCheckInInputSchema,
   statsOverviewQuerySchema,
@@ -207,4 +214,41 @@ export interface StatsOverviewResponse {
     behind: number;
   };
   daily_series: DailyStatsPoint[];
+}
+
+// AI (Gemini) contracts
+export type AiChatMessage = z.infer<typeof aiChatMessageSchema>;
+export type AiPlannedMilestone = z.infer<typeof aiPlannedMilestoneSchema>;
+export type AiPlannedTask = z.infer<typeof aiPlannedTaskSchema>;
+export type CustomPlanInput = z.input<typeof customPlanSchema>;
+export type AiGoalInterviewRequest = z.input<typeof aiGoalInterviewRequestSchema>;
+export type AiCoachFocus = z.infer<typeof aiCoachFocusSchema>;
+export type AiCoachRequest = z.input<typeof aiCoachRequestSchema>;
+
+export interface AiGoalDraft {
+  goal: CreateGoalInput;
+  milestones: AiPlannedMilestone[];
+  tasks: AiPlannedTask[];
+  notices: string[];
+}
+
+export interface AiGoalInterviewResponse {
+  status: 'asking' | 'ready';
+  assistant_message: string;
+  quick_replies: string[];
+  turn: number;
+  max_turns: number;
+  draft: AiGoalDraft | null;
+  ai_powered: boolean;
+  model: string | null;
+}
+
+export interface AiCoachResponse {
+  headline: string;
+  summary: string;
+  action_items: string[];
+  encouragement: string;
+  generated_at: string;
+  ai_powered: boolean;
+  model: string | null;
 }

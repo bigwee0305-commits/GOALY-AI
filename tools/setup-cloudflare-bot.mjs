@@ -7,6 +7,7 @@ export const TELEGRAM_BOT_COMMANDS = [
   { command: 'today', description: 'Bugungi vazifalar va tezkor qayd' },
   { command: 'goals', description: 'Faol maqsadlar va progress' },
   { command: 'stats', description: 'Statistika va seriya (streak)' },
+  { command: 'coach', description: 'AI Murabbiy (Gemini) shaxsiy tahlili' },
   { command: 'settings', description: 'Eslatmalar va profil sozlamalari' },
   { command: 'help', description: 'Yordam va buyruqlar ro‘yxati' },
 ];

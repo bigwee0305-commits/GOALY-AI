@@ -23,6 +23,7 @@ import {
   weekdaySchema,
   weeklyTargetCountSchema,
 } from './primitives.js';
+import { customPlanSchema } from './ai.js';
 
 export const goalTypeSchema = z.enum(GOAL_TYPES);
 export const goalStatusSchema = z.enum(GOAL_STATUSES);
@@ -102,6 +103,7 @@ const createGoalBaseSchema = z
     planning_mode: planningEngineModeSchema.default('rule-based'),
     auto_plan: z.boolean().default(true),
     planning_config: planningConfigSchema.optional(),
+    custom_plan: customPlanSchema.optional(),
   })
   .strict();
 
