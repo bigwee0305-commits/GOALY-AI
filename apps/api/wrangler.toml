@@ -1,6 +1,7 @@
-name = "goaly-api"
+name = "goaly-ai"
 main = "src/index.ts"
 compatibility_date = "2026-12-25"
+workers_dev = true
 
 [vars]
 APP_ENV = "production"
