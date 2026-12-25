@@ -1181,7 +1181,7 @@
   bottom: 0;
   width: 100%;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 2px;
   padding: 8px 6px calc(10px + var(--goaly-safe-bottom));
   background: var(--goaly-bg-chrome);

@@ -10,7 +10,6 @@ import { GoalsScreen, type GoalsInitialIntent } from './screens/GoalsScreen.js';
 import { HomeScreen } from './screens/HomeScreen.js';
 import { ProfileScreen } from './screens/ProfileScreen.js';
 import { StatisticsScreen } from './screens/StatisticsScreen.js';
-import { TasksScreen } from './screens/TasksScreen.js';
 import { useSession } from './session/SessionProvider.js';
 import { hapticSelection } from './session/telegram-runtime.js';
 
@@ -152,7 +151,6 @@ function AppWorkspace() {
         onOverlayChange={setSubOverlayActive}
       />
     ),
-    tasks: <TasksScreen mode={session.mode} onOverlayChange={setSubOverlayActive} />,
     stats: <StatisticsScreen mode={session.mode} />,
     profile: (
       <ProfileScreen

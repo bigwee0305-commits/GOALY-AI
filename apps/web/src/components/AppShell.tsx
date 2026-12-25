@@ -37,20 +37,6 @@ function NavigationIcon({ screen, active }: { screen: AppScreen; active: boolean
       </svg>
     );
   }
-  if (screen === 'tasks') {
-    return (
-      <svg aria-hidden="true" className="size-5" fill="none" viewBox="0 0 24 24">
-        <rect height="16" rx="4" stroke="currentColor" strokeWidth="2.1" width="16" x="4" y="4" />
-        <path
-          d="m8.5 12 2.3 2.3 4.7-4.8"
-          stroke="currentColor"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth="2.2"
-        />
-      </svg>
-    );
-  }
   if (screen === 'stats') {
     return (
       <svg aria-hidden="true" className="size-5" viewBox="0 0 24 24">
