@@ -17,6 +17,7 @@ import {
   TASK_RECURRENCE_TYPES,
   TASK_UPDATABLE_STATUSES,
   TEXT_LIMITS,
+  USER_GENDERS,
   VALUE_SCALE,
   WEIGHT_LIMITS,
   WEIGHT_UNITS,
@@ -278,6 +279,11 @@ export function validateUpdateUserSettings(input) {
 
   const issues = [];
   const allowed = [
+    'full_name',
+    'age',
+    'gender',
+    'weight_kg',
+    'onboarding_completed',
     'language_code',
     'timezone',
     'reminder_enabled',
@@ -289,6 +295,59 @@ export function validateUpdateUserSettings(input) {
 
   const data = {};
   let hasField = false;
+
+  if (input.full_name !== undefined) {
+    hasField = true;
+    if (input.full_name === null) {
+      data.full_name = null;
+    } else {
+      const res = validateString(input.full_name, 'full_name', { min: 2, max: 120 });
+      if (!res.ok) issues.push(...res.issues);
+      else data.full_name = res.data;
+    }
+  }
+
+  if (input.age !== undefined) {
+    hasField = true;
+    if (input.age === null) {
+      data.age = null;
+    } else if (typeof input.age !== 'number' || !Number.isInteger(input.age) || input.age < 5 || input.age > 120) {
+      addIssue(issues, 'age', 'Yosh 5 dan 120 gacha butun son bo‘lishi kerak');
+    } else {
+      data.age = input.age;
+    }
+  }
+
+  if (input.gender !== undefined) {
+    hasField = true;
+    if (input.gender === null) {
+      data.gender = null;
+    } else if (!isValidEnum(input.gender, USER_GENDERS)) {
+      addIssue(issues, 'gender', 'Jins male yoki female bo‘lishi kerak');
+    } else {
+      data.gender = input.gender;
+    }
+  }
+
+  if (input.weight_kg !== undefined) {
+    hasField = true;
+    if (input.weight_kg === null) {
+      data.weight_kg = null;
+    } else {
+      const res = validateDecimalNumber(input.weight_kg, 'weight_kg', { min: 20, max: 300 });
+      if (!res.ok) issues.push(...res.issues);
+      else data.weight_kg = res.data;
+    }
+  }
+
+  if (input.onboarding_completed !== undefined) {
+    hasField = true;
+    if (typeof input.onboarding_completed !== 'boolean') {
+      addIssue(issues, 'onboarding_completed', 'onboarding_completed boolean bo‘lishi kerak');
+    } else {
+      data.onboarding_completed = input.onboarding_completed;
+    }
+  }
 
   if (input.language_code !== undefined) {
     hasField = true;

@@ -73,6 +73,7 @@ authRoutes.post('/auth/telegram', async (c) => {
     id: crypto.randomUUID(),
     telegram_id: verified.data.user.telegram_id,
     first_name: verified.data.user.first_name,
+    full_name: verified.data.user.full_name,
     username: verified.data.user.username,
     language_code: verified.data.user.language_code,
     timezone: resolveSafeTimezone(parsed.data.timezone),

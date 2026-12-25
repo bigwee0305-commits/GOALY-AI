@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import type { UserPublic } from '@goaly/shared';
+import type { UserGender, UserPublic } from '@goaly/shared';
 import { isDemoMode, type ApiMode } from '../api/client.js';
 import { getUserFacingErrorMessage } from '../api/errors.js';
 import { api } from '../api/index.js';
@@ -167,7 +167,13 @@ export function ProfileScreen({
     setValidationErrors([]);
   }
 
-  const initial = profile.first_name.trim().charAt(0).toLocaleUpperCase('uz') || 'G';
+  const initial = (profile.full_name || profile.first_name).trim().charAt(0).toLocaleUpperCase('uz') || 'G';
+  const genderLabel =
+    profile.gender === 'male' ? 'Erkak' : profile.gender === 'female' ? 'Ayol' : 'Ko‘rsatilmagan';
+  const recommendedWaterMl =
+    draft.weight_kg !== null && draft.weight_kg >= 20 && draft.weight_kg <= 300
+      ? Math.round((draft.weight_kg * 30) / 50) * 50
+      : null;
 
   return (
     <div className="space-y-5">
@@ -178,10 +184,13 @@ export function ProfileScreen({
           </span>
           <div>
             <p className="goaly-page-banner-eyebrow">Shaxsiy kabinet</p>
-            <h1>{profile.first_name}</h1>
+            <h1>{profile.full_name || profile.first_name}</h1>
             <p>
               {profile.username ? `@${profile.username} · ` : ''}
-              {isDemoMode(mode) ? 'Demo profil' : 'Telegram orqali ulangan'} · {profile.timezone}
+              {profile.age ? `${profile.age} yosh · ` : ''}
+              {profile.gender ? `${genderLabel} · ` : ''}
+              {profile.weight_kg ? `${profile.weight_kg} kg · ` : ''}
+              {profile.timezone}
             </p>
           </div>
         </div>
@@ -216,19 +225,31 @@ export function ProfileScreen({
             <h2 className="goaly-card-title">Profil ma’lumotlari</h2>
             <dl className="divide-y divide-[var(--goaly-border)] text-sm">
               <div className="flex items-center justify-between gap-4 py-3 first:pt-0">
-                <dt className="text-[var(--goaly-muted)]">Ism</dt>
-                <dd className="font-semibold text-[var(--goaly-text)]">{profile.first_name}</dd>
+                <dt className="text-[var(--goaly-muted)]">FIO</dt>
+                <dd className="font-semibold text-[var(--goaly-text)]">
+                  {profile.full_name || profile.first_name}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-4 py-3">
+                <dt className="text-[var(--goaly-muted)]">Yoshi</dt>
+                <dd className="font-semibold text-[var(--goaly-text)]">
+                  {profile.age != null ? `${profile.age} yosh` : 'Ko‘rsatilmagan'}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-4 py-3">
+                <dt className="text-[var(--goaly-muted)]">Jinsi</dt>
+                <dd className="font-semibold text-[var(--goaly-text)]">{genderLabel}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-4 py-3">
+                <dt className="text-[var(--goaly-muted)]">Vazni</dt>
+                <dd className="font-semibold text-[var(--goaly-text)]">
+                  {profile.weight_kg != null ? `${profile.weight_kg} kg` : 'Ko‘rsatilmagan'}
+                </dd>
               </div>
               <div className="flex items-center justify-between gap-4 py-3">
                 <dt className="text-[var(--goaly-muted)]">Username</dt>
                 <dd className="font-semibold text-[var(--goaly-text)]">
                   {profile.username ? `@${profile.username}` : 'Ko‘rsatilmagan'}
-                </dd>
-              </div>
-              <div className="flex items-center justify-between gap-4 py-3">
-                <dt className="text-[var(--goaly-muted)]">Til</dt>
-                <dd className="font-semibold text-[var(--goaly-text)]">
-                  {LANGUAGES[profile.language_code] ?? profile.language_code}
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-4 py-3 last:pb-0">
@@ -259,6 +280,84 @@ export function ProfileScreen({
           </div>
 
           <form className="space-y-5" onSubmit={(event) => void submit(event)}>
+            {/* Personal Profile Editable Section */}
+            <div className="space-y-4 rounded-3xl bg-[var(--goaly-bg-secondary)] p-4">
+              <p className="text-xs font-extrabold tracking-wide text-[var(--goaly-violet-main)] uppercase">
+                Shaxsiy ma’lumotlar
+              </p>
+
+              <Field htmlFor="settings-fio" label="FIO (Ism va familiya)">
+                <Input
+                  autoComplete="name"
+                  id="settings-fio"
+                  maxLength={120}
+                  onChange={(event) => change('full_name', event.target.value)}
+                  placeholder={profile.first_name}
+                  value={draft.full_name ?? ''}
+                />
+              </Field>
+
+              <div className="grid gap-3 sm:grid-cols-3">
+                <Field htmlFor="settings-age" label="Yoshi">
+                  <Input
+                    id="settings-age"
+                    inputMode="numeric"
+                    max="120"
+                    min="5"
+                    onChange={(event) => {
+                      const raw = event.target.value.trim();
+                      change('age', raw === '' ? null : Number(raw));
+                    }}
+                    placeholder="24"
+                    step="1"
+                    type="number"
+                    value={draft.age ?? ''}
+                  />
+                </Field>
+
+                <Field htmlFor="settings-gender" label="Jinsi">
+                  <Select
+                    id="settings-gender"
+                    onChange={(event) => {
+                      const val = event.target.value;
+                      change('gender', val === '' ? null : (val as UserGender));
+                    }}
+                    value={draft.gender ?? ''}
+                  >
+                    <option value="">Tanlanmagan</option>
+                    <option value="male">Erkak</option>
+                    <option value="female">Ayol</option>
+                  </Select>
+                </Field>
+
+                <Field htmlFor="settings-weight" label="Vazni (kg)">
+                  <Input
+                    id="settings-weight"
+                    inputMode="decimal"
+                    max="300"
+                    min="20"
+                    onChange={(event) => {
+                      const raw = event.target.value.trim();
+                      change('weight_kg', raw === '' ? null : Number(raw));
+                    }}
+                    placeholder="74"
+                    step="any"
+                    type="number"
+                    value={draft.weight_kg ?? ''}
+                  />
+                </Field>
+              </div>
+
+              {recommendedWaterMl !== null && (
+                <p className="text-xs font-semibold text-[var(--goaly-muted)]">
+                  Vazningizga mos kunlik suv tavsiyasi:{' '}
+                  <strong className="text-[var(--goaly-text)]">
+                    ~{recommendedWaterMl.toLocaleString('uz-UZ')} ml
+                  </strong>
+                </p>
+              )}
+            </div>
+
             <div className="grid gap-4 sm:grid-cols-2">
               <Field htmlFor="settings-lang" label="Til">
                 <Select

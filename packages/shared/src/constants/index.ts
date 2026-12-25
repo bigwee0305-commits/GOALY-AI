@@ -5,6 +5,7 @@ export const DEFAULT_TIMEZONE = 'Asia/Tashkent' as const;
 export const DEFAULT_LANGUAGE_CODE = 'uz' as const;
 export const DEFAULT_REMINDER_TIME_LOCAL = '09:00' as const;
 export const DEFAULT_WEEKLY_SUMMARY_WEEKDAY = 7 as const;
+export const USER_GENDERS = ['male', 'female'] as const;
 
 export const MAX_NUMERIC_VALUE = 999_999_999_999.99;
 

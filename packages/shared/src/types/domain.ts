@@ -20,8 +20,11 @@ import type {
   taskRecurrenceTypeSchema,
   taskSchema,
   taskStatusSchema,
+  userGenderSchema,
   userPublicSchema,
 } from '../schemas/index.js';
+
+export type UserGender = z.infer<typeof userGenderSchema>;
 
 export type GoalType = z.infer<typeof goalTypeSchema>;
 export type GoalStatus = z.infer<typeof goalStatusSchema>;

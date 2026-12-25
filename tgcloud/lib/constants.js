@@ -5,6 +5,7 @@ export const DEFAULT_TIMEZONE = 'Asia/Tashkent';
 export const DEFAULT_LANGUAGE_CODE = 'uz';
 export const DEFAULT_REMINDER_TIME_LOCAL = '09:00';
 export const DEFAULT_WEEKLY_SUMMARY_WEEKDAY = 7;
+export const USER_GENDERS = Object.freeze(['male', 'female']);
 
 export const VALUE_SCALE = 100;
 export const MAX_NUMERIC_VALUE = 999_999_999_999.99;

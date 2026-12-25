@@ -40,6 +40,7 @@ describe('Telegram initData HMAC-SHA256 verification', () => {
       user: JSON.stringify({
         id: 777001,
         first_name: 'Abbos',
+        last_name: 'Akbaraliyev',
         username: 'abbos_dev',
         language_code: 'UZ',
       }),
@@ -52,6 +53,7 @@ describe('Telegram initData HMAC-SHA256 verification', () => {
         user: {
           telegram_id: 777001,
           first_name: 'Abbos',
+          full_name: 'Abbos Akbaraliyev',
           username: 'abbos_dev',
           language_code: 'uz',
         },
@@ -169,6 +171,8 @@ describe('HTTP /api/v1/auth/telegram and /api/v1/profile endpoints against D1', 
     expect(authBody.data.user).toMatchObject({
       telegram_id: 888001,
       first_name: 'Dilnoza',
+      full_name: 'Dilnoza',
+      onboarding_completed: false,
       username: 'dilnoza_uz',
       timezone: 'Asia/Samarkand',
     });
@@ -187,7 +191,7 @@ describe('HTTP /api/v1/auth/telegram and /api/v1/profile endpoints against D1', 
     const profileBody = (await profileRes.json()) as ApiSuccessResponse<{ user: UserPublic }>;
     expect(profileBody.data.user.id).toBe(authBody.data.user.id);
 
-    // 4. PATCH /api/v1/profile/settings persists updates
+    // 4. PATCH /api/v1/profile/settings persists personal profile & reminder updates
     const patchRes = await app.request(
       '/api/v1/profile/settings',
       {
@@ -197,6 +201,11 @@ describe('HTTP /api/v1/auth/telegram and /api/v1/profile endpoints against D1', 
           Authorization: `Bearer ${authBody.data.token}`,
         },
         body: JSON.stringify({
+          full_name: 'Dilnoza Karimova',
+          age: 26,
+          gender: 'female',
+          weight_kg: 58.5,
+          onboarding_completed: true,
           reminder_enabled: false,
           reminder_time_local: '08:30',
           weekly_summary_weekday: 5,
@@ -207,9 +216,34 @@ describe('HTTP /api/v1/auth/telegram and /api/v1/profile endpoints against D1', 
     expect(patchRes.status).toBe(200);
     const patchBody = (await patchRes.json()) as ApiSuccessResponse<UpdateUserSettingsResponse>;
     expect(patchBody.data.user).toMatchObject({
+      full_name: 'Dilnoza Karimova',
+      age: 26,
+      gender: 'female',
+      weight_kg: 58.5,
+      onboarding_completed: true,
       reminder_enabled: false,
       reminder_time_local: '08:30',
       weekly_summary_weekday: 5,
+    });
+
+    // 4b. Re-authenticating via Telegram preserves user's edited full_name and onboarding status
+    const reAuthRes = await app.request(
+      '/api/v1/auth/telegram',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ init_data: initData }),
+      },
+      env,
+    );
+    expect(reAuthRes.status).toBe(200);
+    const reAuthBody = (await reAuthRes.json()) as ApiSuccessResponse<TelegramAuthResponse>;
+    expect(reAuthBody.data.user).toMatchObject({
+      full_name: 'Dilnoza Karimova',
+      age: 26,
+      gender: 'female',
+      weight_kg: 58.5,
+      onboarding_completed: true,
     });
 
     // 5. Invalid timezone rejected with 400

@@ -3,6 +3,7 @@ import { APP_NAME } from '@goaly/shared';
 import { isDemoMode, type ApiMode } from './api/client.js';
 import { getAppContentStatus, navigationReducer, type AppScreen } from './app-model.js';
 import { AppShell } from './components/AppShell.js';
+import { OnboardingScreen } from './components/OnboardingScreen.js';
 import { ThemeToggle } from './components/ThemeToggle.js';
 import { ToastProvider, useTelegramBackButton } from './components/Toast.js';
 import { Badge, Button, SurfaceCard } from './components/ui.js';
@@ -130,10 +131,22 @@ function AppWorkspace() {
     );
   }
 
+  if (session.profile.onboarding_completed === false) {
+    return (
+      <OnboardingScreen
+        onComplete={session.updateProfile}
+        profile={session.profile}
+      />
+    );
+  }
+
+  const displayName =
+    session.profile.full_name?.trim().split(/\s+/)[0] || session.profile.first_name;
+
   const content = {
     home: (
       <HomeScreen
-        firstName={session.profile.first_name}
+        firstName={displayName}
         mode={session.mode}
         onCreateGoal={handleOpenCreateGoal}
         onNavigate={handleNavigate}
@@ -163,7 +176,7 @@ function AppWorkspace() {
 
   return (
     <AppShell
-      firstName={session.profile.first_name}
+      firstName={displayName}
       mode={session.mode}
       onNavigate={handleNavigate}
       reminderEnabled={session.profile.reminder_enabled}

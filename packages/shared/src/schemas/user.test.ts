@@ -81,4 +81,25 @@ describe('user schemas', () => {
     expect(updateUserSettingsSchema.safeParse({ timezone: '+05:00' }).success).toBe(false);
     expect(updateUserSettingsSchema.safeParse({ timezone: 'Etc/GMT+5' }).success).toBe(false);
   });
+
+  it('validates personal onboarding fields (full_name, age, gender, weight_kg, onboarding_completed)', () => {
+    expect(
+      updateUserSettingsSchema.safeParse({
+        full_name: 'Abbos Akbaraliyev',
+        age: 24,
+        gender: 'male',
+        weight_kg: 74.5,
+        onboarding_completed: true,
+      }).success,
+    ).toBe(true);
+
+    expect(updateUserSettingsSchema.safeParse({ full_name: 'A' }).success).toBe(false);
+    expect(updateUserSettingsSchema.safeParse({ age: 4 }).success).toBe(false);
+    expect(updateUserSettingsSchema.safeParse({ age: 121 }).success).toBe(false);
+    expect(updateUserSettingsSchema.safeParse({ age: 24.5 }).success).toBe(false);
+    expect(updateUserSettingsSchema.safeParse({ gender: 'other' }).success).toBe(false);
+    expect(updateUserSettingsSchema.safeParse({ weight_kg: 19 }).success).toBe(false);
+    expect(updateUserSettingsSchema.safeParse({ weight_kg: 301 }).success).toBe(false);
+    expect(updateUserSettingsSchema.safeParse({ weight_kg: 72.123 }).success).toBe(false);
+  });
 });

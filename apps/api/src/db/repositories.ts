@@ -1,7 +1,20 @@
 import { decodeBoolean, decodeJson, encodeJson } from './codecs.js';
 import { all, first, run, statement, type D1Database, type D1Row, type SqlValue } from './d1.js';
 
-const userRow = (row: D1Row | null): D1Row | null => row ? ({ ...row, reminder_enabled: decodeBoolean(row.reminder_enabled), weekly_summary_enabled: decodeBoolean(row.weekly_summary_enabled), weekly_summary_weekday: Number(row.weekly_summary_weekday) }) : null;
+const userRow = (row: D1Row | null): D1Row | null =>
+  row
+    ? {
+        ...row,
+        full_name: row.full_name == null ? null : String(row.full_name),
+        age: row.age == null ? null : Number(row.age),
+        gender: row.gender == null ? null : String(row.gender),
+        weight_kg: row.weight_kg == null ? null : Number(row.weight_kg),
+        onboarding_completed: decodeBoolean(row.onboarding_completed),
+        reminder_enabled: decodeBoolean(row.reminder_enabled),
+        weekly_summary_enabled: decodeBoolean(row.weekly_summary_enabled),
+        weekly_summary_weekday: Number(row.weekly_summary_weekday),
+      }
+    : null;
 const goalRow = (row: D1Row | null): D1Row | null => row ? ({ ...row, planning_config: decodeJson(row.planning_config, {}), metadata: decodeJson(row.metadata, {}), version: Number(row.version ?? 0) }) : null;
 const decodeTask = (row: D1Row | null): D1Row | null => row ? ({ ...row, scheduled_weekdays: decodeJson(row.scheduled_weekdays, null) }) : null;
 const checkInRow = (row: D1Row | null): D1Row | null => row ? ({ ...row, value_delta: row.value_delta == null ? null : Number(row.value_delta), recorded_value: row.recorded_value == null ? null : Number(row.recorded_value) }) : null;
@@ -9,20 +22,51 @@ const reminderRow = (row: D1Row | null): D1Row | null => row ? ({ ...row, attemp
 const decoded = <T extends D1Row>(rows: T[], map: (row: D1Row | null) => D1Row | null) => rows.map((row) => map(row)!);
 const writeReturning = (db: D1Database, sql: string, values: readonly SqlValue[]) => first(db, sql, values);
 
+const migratedUserProfileDbs = new WeakSet<D1Database>();
+
+async function ensureUserProfileColumns(db: D1Database): Promise<void> {
+  if (migratedUserProfileDbs.has(db)) return;
+  const cols = await all(db, 'PRAGMA table_info(users)');
+  const existing = new Set(cols.map((col) => String(col.name ?? '')));
+  const additions: Array<[string, string]> = [
+    ['full_name', 'ALTER TABLE users ADD COLUMN full_name TEXT'],
+    ['age', 'ALTER TABLE users ADD COLUMN age INTEGER'],
+    ['gender', 'ALTER TABLE users ADD COLUMN gender TEXT'],
+    ['weight_kg', 'ALTER TABLE users ADD COLUMN weight_kg REAL'],
+    ['onboarding_completed', 'ALTER TABLE users ADD COLUMN onboarding_completed INTEGER NOT NULL DEFAULT 0'],
+  ];
+  for (const [colName, ddl] of additions) {
+    if (!existing.has(colName)) {
+      try {
+        await run(db, ddl);
+      } catch {
+        // Ignore race condition if another isolate added the column concurrently
+      }
+    }
+  }
+  migratedUserProfileDbs.add(db);
+}
+
 export function createUserRepository(db: D1Database) {
   return {
-    async upsertFromTelegramUser(input: { id: string; telegram_id: number; first_name: string; username?: string | null; language_code?: string; timezone?: string; now: string }) {
-      await run(db, `INSERT INTO users(id,telegram_id,first_name,username,language_code,timezone,reminder_enabled,reminder_time_local,weekly_summary_enabled,weekly_summary_weekday,last_active_at,created_at,updated_at)
-        VALUES(?,?,?,?,?,?,1,'09:00',1,7,?,?,?) ON CONFLICT(telegram_id) DO UPDATE SET first_name=excluded.first_name,username=excluded.username,last_active_at=excluded.last_active_at,updated_at=excluded.updated_at`,
-      [input.id,input.telegram_id,input.first_name,input.username??null,input.language_code??'uz',input.timezone??'Asia/Tashkent',input.now,input.now,input.now]);
+    async upsertFromTelegramUser(input: { id: string; telegram_id: number; first_name: string; full_name?: string | null; username?: string | null; language_code?: string; timezone?: string; now: string }) {
+      await ensureUserProfileColumns(db);
+      await run(db, `INSERT INTO users(id,telegram_id,first_name,full_name,username,language_code,timezone,reminder_enabled,reminder_time_local,weekly_summary_enabled,weekly_summary_weekday,onboarding_completed,last_active_at,created_at,updated_at)
+        VALUES(?,?,?,?,?,?,?,1,'09:00',1,7,0,?,?,?) ON CONFLICT(telegram_id) DO UPDATE SET first_name=excluded.first_name,full_name=COALESCE(users.full_name,excluded.full_name),username=excluded.username,last_active_at=excluded.last_active_at,updated_at=excluded.updated_at`,
+      [input.id,input.telegram_id,input.first_name,input.full_name??null,input.username??null,input.language_code??'uz',input.timezone??'Asia/Tashkent',input.now,input.now,input.now]);
       return userRow(await first(db,'SELECT * FROM users WHERE telegram_id=?',[input.telegram_id]));
     },
-    async findById(id: string) { return userRow(await first(db,'SELECT * FROM users WHERE id=?',[id])); },
-    async findByTelegramId(id: number) { return userRow(await first(db,'SELECT * FROM users WHERE telegram_id=?',[id])); },
+    async findById(id: string) { await ensureUserProfileColumns(db); return userRow(await first(db,'SELECT * FROM users WHERE id=?',[id])); },
+    async findByTelegramId(id: number) { await ensureUserProfileColumns(db); return userRow(await first(db,'SELECT * FROM users WHERE telegram_id=?',[id])); },
     async updateSettings(id: string, patch: D1Row, now: string) {
-      const allowed = ['language_code','timezone','reminder_enabled','reminder_time_local','weekly_summary_enabled','weekly_summary_weekday'] as const;
+      await ensureUserProfileColumns(db);
+      const allowed = ['full_name','age','gender','weight_kg','onboarding_completed','language_code','timezone','reminder_enabled','reminder_time_local','weekly_summary_enabled','weekly_summary_weekday'] as const;
       const sets: string[]=[]; const args: SqlValue[]=[];
-      for (const key of allowed) if (patch[key] !== undefined) { sets.push(`${key}=?`); args.push(key.endsWith('_enabled') ? (patch[key] ? 1 : 0) : patch[key] as SqlValue); }
+      for (const key of allowed) if (patch[key] !== undefined) {
+        sets.push(`${key}=?`);
+        const isBool = key.endsWith('_enabled') || key === 'onboarding_completed';
+        args.push(isBool ? (patch[key] ? 1 : 0) : (patch[key] as SqlValue));
+      }
       if (!sets.length) return this.findById(id);
       args.push(now,id); await run(db,`UPDATE users SET ${sets.join(',')},updated_at=? WHERE id=?`,args);
       return this.findById(id);

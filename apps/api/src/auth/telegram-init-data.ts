@@ -6,6 +6,7 @@ const FIRST_NAME_MAX_LENGTH = 100;
 export interface VerifiedTelegramUser {
   telegram_id: number;
   first_name: string;
+  full_name: string | null;
   username: string | null;
   language_code: string;
 }
@@ -31,6 +32,9 @@ function sanitizeTelegramUser(raw: unknown): VerifiedTelegramUser | null {
 
   const rawFirstName = typeof record.first_name === 'string' ? record.first_name.trim() : '';
   const firstName = (rawFirstName || 'User').slice(0, FIRST_NAME_MAX_LENGTH);
+  const rawLastName = typeof record.last_name === 'string' ? record.last_name.trim() : '';
+  const combinedName = [rawFirstName, rawLastName].filter(Boolean).join(' ').slice(0, 120);
+  const fullName = combinedName.length >= 2 ? combinedName : null;
 
   const rawUsername = typeof record.username === 'string' ? record.username.trim() : '';
   const username =
@@ -45,6 +49,7 @@ function sanitizeTelegramUser(raw: unknown): VerifiedTelegramUser | null {
   return {
     telegram_id: id,
     first_name: firstName,
+    full_name: fullName,
     username,
     language_code: languageCode,
   };

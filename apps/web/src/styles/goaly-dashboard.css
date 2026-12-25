@@ -2734,3 +2734,67 @@
   background: var(--goaly-progress-track);
   color: var(--goaly-muted);
 }
+
+/* ---------- 19. ONBOARDING & GENDER SELECTOR ---------- */
+
+.goaly-onboarding {
+  min-height: 100vh;
+  min-height: var(--goaly-viewport-height, 100dvh);
+  padding: calc(18px + var(--goaly-safe-top)) 16px calc(32px + var(--goaly-safe-bottom));
+  background: var(--goaly-bg);
+  color: var(--goaly-text);
+  display: grid;
+  place-items: center;
+}
+
+.goaly-onboarding-container {
+  width: 100%;
+  max-width: 480px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.goaly-gender-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.goaly-gender-card {
+  min-height: 52px;
+  padding: 10px 14px;
+  border-radius: 18px;
+  border: 2px solid var(--goaly-border-default);
+  background: var(--goaly-bg-secondary);
+  color: var(--goaly-text);
+  font-family: var(--goaly-font-display);
+  font-size: 15px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+}
+
+.goaly-gender-card:active {
+  transform: scale(0.97);
+}
+
+.goaly-gender-card.active {
+  border-color: var(--goaly-violet-main);
+  background: var(--goaly-violet-main);
+  color: #ffffff;
+}
+
+.goaly-gender-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  background: rgba(255, 255, 255, 0.22);
+}

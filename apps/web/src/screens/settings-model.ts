@@ -1,17 +1,29 @@
-import { updateUserSettingsSchema, type UpdateUserSettingsRequest, type UserPublic } from '@goaly/shared';
+import {
+  updateUserSettingsSchema,
+  type UpdateUserSettingsRequest,
+  type UserGender,
+  type UserPublic,
+} from '@goaly/shared';
 
-export type SettingsDraft = Pick<
-  UserPublic,
-  | 'language_code'
-  | 'timezone'
-  | 'reminder_enabled'
-  | 'reminder_time_local'
-  | 'weekly_summary_enabled'
-  | 'weekly_summary_weekday'
->;
+export interface SettingsDraft {
+  full_name: string | null;
+  age: number | null;
+  gender: UserGender | null;
+  weight_kg: number | null;
+  language_code: string;
+  timezone: string;
+  reminder_enabled: boolean;
+  reminder_time_local: string;
+  weekly_summary_enabled: boolean;
+  weekly_summary_weekday: number;
+}
 
 export function settingsDraftFromProfile(profile: UserPublic): SettingsDraft {
   return {
+    full_name: profile.full_name ?? null,
+    age: profile.age ?? null,
+    gender: profile.gender ?? null,
+    weight_kg: profile.weight_kg ?? null,
     language_code: profile.language_code,
     timezone: profile.timezone,
     reminder_enabled: profile.reminder_enabled,
@@ -22,7 +34,11 @@ export function settingsDraftFromProfile(profile: UserPublic): SettingsDraft {
 }
 
 export function validateSettingsDraft(draft: SettingsDraft) {
-  return updateUserSettingsSchema.safeParse(draft) as
+  const payload = {
+    ...draft,
+    full_name: draft.full_name !== null && draft.full_name.trim() === '' ? null : draft.full_name,
+  };
+  return updateUserSettingsSchema.safeParse(payload) as
     | { success: true; data: UpdateUserSettingsRequest }
     | { success: false; error: { issues: Array<{ path: PropertyKey[]; message: string }> } };
 }
