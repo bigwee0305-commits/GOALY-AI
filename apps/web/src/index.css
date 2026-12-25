@@ -1,9 +1,78 @@
 @import "tailwindcss";
+@import "./styles/tokens.css";
+@import "./styles/goaly-dashboard.css";
 
 @layer base {
+  html {
+    font-family: var(--goaly-font-sans);
+    background-color: var(--goaly-bg-canvas);
+    color: var(--goaly-text-primary);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    min-height: var(--goaly-viewport-height);
+    background-color: var(--goaly-bg-canvas);
+    background-image: var(--goaly-bg-ambient);
+    background-attachment: fixed;
+    color: var(--goaly-text-primary);
+    transition:
+      background-color var(--goaly-duration-normal) var(--goaly-ease-standard),
+      color var(--goaly-duration-normal) var(--goaly-ease-standard);
+  }
+
   button:focus-visible,
-  a:focus-visible {
-    outline: 2px solid #34d399;
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid var(--goaly-focus-ring);
     outline-offset: 2px;
   }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+.goaly-btn-primary {
+  background-image: var(--goaly-gradient-brand);
+  color: var(--goaly-text-inverse);
+  box-shadow: var(--goaly-shadow-brand);
+}
+
+.goaly-btn-primary:hover:not(:disabled) {
+  background-image: var(--goaly-gradient-brand-hover);
+}
+
+.goaly-brand-emblem {
+  background-image: var(--goaly-gradient-brand);
+  color: var(--goaly-text-inverse);
+  box-shadow: var(--goaly-shadow-brand);
+}
+
+.goaly-surface-gradient {
+  background-image: var(--goaly-bg-gradient-card);
+}
+
+@keyframes goaly-pulse {
+  0%,
+  100% {
+    opacity: 0.9;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.goaly-skeleton {
+  animation: goaly-pulse 1.5s var(--goaly-ease-standard) infinite;
 }

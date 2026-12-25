@@ -7,8 +7,32 @@
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
     <title>GOALY AI</title>
+    <script>
+      (function () {
+        try {
+          var stored = window.localStorage.getItem('goaly:theme');
+          var tgScheme =
+            window.Telegram &&
+            window.Telegram.WebApp &&
+            window.Telegram.WebApp.colorScheme;
+          var resolved =
+            stored === 'dark' || stored === 'light'
+              ? stored
+              : tgScheme === 'dark' || tgScheme === 'light'
+                ? tgScheme
+                : window.matchMedia &&
+                    window.matchMedia('(prefers-color-scheme: light)').matches
+                  ? 'light'
+                  : 'dark';
+          document.documentElement.dataset.theme = resolved;
+          document.documentElement.style.colorScheme = resolved;
+        } catch (_e) {
+          document.documentElement.dataset.theme = 'dark';
+        }
+      })();
+    </script>
   </head>
-  <body class="bg-slate-950 text-slate-100 antialiased">
+  <body class="antialiased">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

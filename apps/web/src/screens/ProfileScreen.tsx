@@ -1,22 +1,63 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { UserPublic } from '@goaly/shared';
 import type { ApiMode } from '../api/client.js';
-import { api } from '../api/index.js';
 import { getUserFacingErrorMessage } from '../api/errors.js';
-import { DemoLabel, PageHeading, SurfaceCard } from '../components/ui.js';
+import { api } from '../api/index.js';
+import { BellIcon, PaletteIcon } from '../components/icons.js';
+import { ThemeModeSelector } from '../components/ThemeToggle.js';
+import { Badge, Button, DemoLabel, Field, Input, Select, StatusBanner } from '../components/ui.js';
 import { createSubmissionGuard } from './goals-model.js';
 import { settingsDraftFromProfile, validateSettingsDraft, type SettingsDraft } from './settings-model.js';
 
-const LANGUAGES: Record<string, string> = { uz: 'O‘zbekcha', ru: 'Ruscha', en: 'Inglizcha' };
-const WEEKDAYS = ['Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba', 'Yakshanba'];
-const inputClass = 'mt-1 min-h-11 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-400/20';
+const LANGUAGES: Record<string, string> = {
+  uz: 'O‘zbekcha',
+  ru: 'Ruscha',
+  en: 'Inglizcha',
+};
+
+const WEEKDAYS = [
+  'Dushanba',
+  'Seshanba',
+  'Chorshanba',
+  'Payshanba',
+  'Juma',
+  'Shanba',
+  'Yakshanba',
+];
 
 function errorMessage(error: unknown) {
   return getUserFacingErrorMessage(error, 'Sozlamalarni saqlab bo‘lmadi. Qayta urinib ko‘ring.');
 }
 
-function ProfileField({ label, value }: { label: string; value: string }) {
-  return <div className="flex flex-col gap-1 border-b border-slate-800 py-3 last:border-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-6"><dt className="text-sm text-slate-400">{label}</dt><dd className="break-words text-sm font-medium text-slate-100">{value}</dd></div>;
+function ToggleSwitch({
+  checked,
+  label,
+  description,
+  onChange,
+}: {
+  checked: boolean;
+  label: string;
+  description: string;
+  onChange: (next: boolean) => void;
+}) {
+  return (
+    <div className="goaly-switch-row">
+      <div className="min-w-0">
+        <p className="text-sm font-semibold text-[var(--goaly-text)]">{label}</p>
+        <p className="mt-0.5 text-xs text-[var(--goaly-muted)]">{description}</p>
+      </div>
+      <button
+        aria-checked={checked}
+        aria-label={label}
+        className="goaly-switch"
+        onClick={() => onChange(!checked)}
+        role="switch"
+        type="button"
+      >
+        <span aria-hidden="true" className="goaly-switch-thumb" />
+      </button>
+    </div>
+  );
 }
 
 export function ProfileScreen({
@@ -33,8 +74,11 @@ export function ProfileScreen({
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const runMutation = useRef(createSubmissionGuard()).current;
+
   const savedDraft = settingsDraftFromProfile(profile);
-  const dirty = Object.keys(savedDraft).some((key) => draft[key as keyof SettingsDraft] !== savedDraft[key as keyof SettingsDraft]);
+  const dirty = Object.keys(savedDraft).some(
+    (key) => draft[key as keyof SettingsDraft] !== savedDraft[key as keyof SettingsDraft],
+  );
 
   useEffect(() => {
     setDraft(settingsDraftFromProfile(profile));
@@ -60,7 +104,7 @@ export function ProfileScreen({
         const result = await api.updateSettings(parsed.data);
         onProfileUpdated(result.user);
         setDraft(settingsDraftFromProfile(result.user));
-        setFeedback({ kind: 'success', text: 'Sozlamalar saqlandi.' });
+        setFeedback({ kind: 'success', text: 'Sozlamalar muvaffaqiyatli saqlandi.' });
       } catch (error) {
         setFeedback({ kind: 'error', text: errorMessage(error) });
       } finally {
@@ -75,70 +119,205 @@ export function ProfileScreen({
     setValidationErrors([]);
   }
 
-  return (
-    <>
-      <PageHeading eyebrow="Hisob" title="Profil va sozlamalar" description="Profil ma’lumotlari hamda eslatma afzalliklarini boshqaring." />
-      <SurfaceCard className="max-w-2xl">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-5">
-          <div className="flex items-center gap-4">
-            <span aria-hidden="true" className="grid size-12 place-items-center rounded-2xl bg-emerald-400/10 text-lg font-semibold text-emerald-300">{profile.first_name.trim().charAt(0).toLocaleUpperCase('uz') || 'G'}</span>
-            <div><h2 className="font-semibold text-white">{profile.first_name}</h2><p className="mt-1 text-xs text-slate-500">{mode !== 'telegram' ? 'Sintetik namuna profil' : 'Telegram orqali ulangan profil'}</p></div>
-          </div>
-          {mode !== 'telegram' && <DemoLabel>Demo profil · haqiqiy akkauntga ulanmagan</DemoLabel>}
-        </div>
-        <dl className="pt-2">
-          <ProfileField label="Ism" value={profile.first_name} />
-          <ProfileField label="Telegram username" value={profile.username ? `@${profile.username}` : 'Ko‘rsatilmagan'} />
-        </dl>
-      </SurfaceCard>
+  const initial = profile.first_name.trim().charAt(0).toLocaleUpperCase('uz') || 'G';
 
-      <SurfaceCard className="mt-4 max-w-2xl">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h2 className="text-base font-semibold text-white">Afzalliklar va eslatmalar</h2><p className="mt-1 text-sm text-slate-400">Saqlangan qiymatlarni o‘zgartiring.</p></div>
-          {mode !== 'telegram' && <DemoLabel>Demo sozlamalar · faqat xotirada</DemoLabel>}
+  return (
+    <div className="space-y-5">
+      <section className="goaly-page-banner">
+        <div className="flex items-center gap-4">
+          <span
+            aria-hidden="true"
+            className="goaly-logo"
+          >
+            {initial}
+          </span>
+          <div>
+            <p className="goaly-page-banner-eyebrow">Shaxsiy kabinet</p>
+            <h1>{profile.first_name}</h1>
+            <p>
+              {profile.username ? `@${profile.username} · ` : ''}
+              {mode !== 'telegram' ? 'Demo profil' : 'Telegram orqali ulangan'} · {profile.timezone}
+            </p>
+          </div>
         </div>
-        <form className="mt-5 space-y-5" onSubmit={(event) => void submit(event)}>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block text-sm font-medium text-slate-300">Til
-              <select className={inputClass} onChange={(event) => change('language_code', event.target.value)} value={draft.language_code}>
-                {!LANGUAGES[draft.language_code] && <option value={draft.language_code}>{draft.language_code}</option>}
-                {Object.entries(LANGUAGES).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
-              </select>
-            </label>
-            <label className="block text-sm font-medium text-slate-300">Vaqt mintaqasi (IANA)
-              <input autoComplete="off" className={inputClass} onChange={(event) => change('timezone', event.target.value)} placeholder="Asia/Tashkent" value={draft.timezone} />
-            </label>
+        <div className="flex flex-wrap items-center gap-2">
+          {mode !== 'telegram' ? (
+            <DemoLabel>Demo profil</DemoLabel>
+          ) : (
+            <Badge tone="success">Telegram ulangan</Badge>
+          )}
+        </div>
+      </section>
+
+      <div className="grid gap-5 lg:grid-cols-12 lg:items-start">
+        {/* Appearance & Account Summary */}
+        <div className="space-y-5 lg:col-span-5">
+          <section className="goaly-card">
+            <div className="mb-4 flex items-center gap-3">
+              <span aria-hidden="true" className="goaly-stat-icon purple">
+                <PaletteIcon />
+              </span>
+              <div>
+                <h2 className="text-base font-bold text-[var(--goaly-text)]">Mavzu va ko‘rinish</h2>
+                <p className="text-xs text-[var(--goaly-muted)]">
+                  Tungi, yorug‘ yoki qurilma tizimi bo‘yicha tanlang
+                </p>
+              </div>
+            </div>
+            <ThemeModeSelector className="w-full" />
+          </section>
+
+          <section className="goaly-card">
+            <h2 className="goaly-card-title">Profil ma’lumotlari</h2>
+            <dl className="divide-y divide-[var(--goaly-border)] text-sm">
+              <div className="flex items-center justify-between gap-4 py-3 first:pt-0">
+                <dt className="text-[var(--goaly-muted)]">Ism</dt>
+                <dd className="font-semibold text-[var(--goaly-text)]">{profile.first_name}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-4 py-3">
+                <dt className="text-[var(--goaly-muted)]">Username</dt>
+                <dd className="font-semibold text-[var(--goaly-text)]">
+                  {profile.username ? `@${profile.username}` : 'Ko‘rsatilmagan'}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-4 py-3">
+                <dt className="text-[var(--goaly-muted)]">Til</dt>
+                <dd className="font-semibold text-[var(--goaly-text)]">
+                  {LANGUAGES[profile.language_code] ?? profile.language_code}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-4 py-3 last:pb-0">
+                <dt className="text-[var(--goaly-muted)]">Vaqt mintaqasi</dt>
+                <dd className="font-semibold text-[var(--goaly-text)]">{profile.timezone}</dd>
+              </div>
+            </dl>
+          </section>
+        </div>
+
+        {/* Preferences & Reminders Form */}
+        <section className="goaly-card lg:col-span-7">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span aria-hidden="true" className="goaly-stat-icon orange">
+                <BellIcon />
+              </span>
+              <div>
+                <h2 className="text-lg font-bold text-[var(--goaly-text)]">
+                  Afzalliklar va eslatmalar
+                </h2>
+                <p className="text-xs text-[var(--goaly-muted)]">
+                  Til, vaqt mintaqasi va Telegram bildirishnoma jadvalini boshqaring
+                </p>
+              </div>
+            </div>
+            {dirty && <Badge tone="warning">Saqlanmagan o‘zgarishlar</Badge>}
           </div>
-          <fieldset className="space-y-4 rounded-xl border border-slate-800 p-4">
-            <legend className="px-2 text-sm font-semibold text-slate-200">Eslatmalar</legend>
-            <label className="flex min-h-11 items-center gap-3 text-sm text-slate-200">
-              <input checked={draft.reminder_enabled} className="size-4 accent-emerald-400" onChange={(event) => change('reminder_enabled', event.target.checked)} type="checkbox" />
-              Kunlik eslatmalarni yoqish
-            </label>
-            <label className="block max-w-xs text-sm font-medium text-slate-300">Eslatma vaqti
-              <input className={inputClass} disabled={!draft.reminder_enabled} onChange={(event) => change('reminder_time_local', event.target.value)} required={draft.reminder_enabled} type="time" value={draft.reminder_time_local} />
-            </label>
-          </fieldset>
-          <fieldset className="space-y-4 rounded-xl border border-slate-800 p-4">
-            <legend className="px-2 text-sm font-semibold text-slate-200">Haftalik xulosa</legend>
-            <label className="flex min-h-11 items-center gap-3 text-sm text-slate-200">
-              <input checked={draft.weekly_summary_enabled} className="size-4 accent-emerald-400" onChange={(event) => change('weekly_summary_enabled', event.target.checked)} type="checkbox" />
-              Haftalik xulosani yoqish
-            </label>
-            <label className="block max-w-xs text-sm font-medium text-slate-300">Yuboriladigan hafta kuni
-              <select className={inputClass} disabled={!draft.weekly_summary_enabled} onChange={(event) => change('weekly_summary_weekday', Number(event.target.value))} value={draft.weekly_summary_weekday}>
-                {WEEKDAYS.map((day, index) => <option key={day} value={index + 1}>{day}</option>)}
-              </select>
-            </label>
-          </fieldset>
-          {validationErrors.length > 0 && <ul className="list-inside list-disc space-y-1 text-sm text-rose-300" role="alert">{validationErrors.map((error, index) => <li key={`${error}-${index}`}>{error}</li>)}</ul>}
-          {feedback && <p className={`text-sm ${feedback.kind === 'success' ? 'text-emerald-300' : 'text-rose-300'}`} role={feedback.kind === 'error' ? 'alert' : 'status'}>{feedback.text}</p>}
-          <div className="flex flex-wrap gap-3">
-            <button className="min-h-11 rounded-xl bg-emerald-400 px-4 py-2 text-sm font-semibold text-slate-950 disabled:cursor-wait disabled:opacity-60" disabled={saving || !dirty} type="submit">{saving ? 'Saqlanmoqda…' : 'Sozlamalarni saqlash'}</button>
-            <button className="min-h-11 rounded-xl border border-slate-700 px-4 py-2 text-sm font-medium text-slate-200 disabled:opacity-60" disabled={saving || !dirty} onClick={cancel} type="button">Bekor qilish</button>
-          </div>
-        </form>
-      </SurfaceCard>
-    </>
+
+          <form className="space-y-5" onSubmit={(event) => void submit(event)}>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field htmlFor="settings-lang" label="Til">
+                <Select
+                  id="settings-lang"
+                  onChange={(event) => change('language_code', event.target.value)}
+                  value={draft.language_code}
+                >
+                  {!LANGUAGES[draft.language_code] && (
+                    <option value={draft.language_code}>{draft.language_code}</option>
+                  )}
+                  {Object.entries(LANGUAGES).map(([code, label]) => (
+                    <option key={code} value={code}>
+                      {label}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+
+              <Field htmlFor="settings-tz" label="Vaqt mintaqasi (IANA)">
+                <Input
+                  autoComplete="off"
+                  id="settings-tz"
+                  onChange={(event) => change('timezone', event.target.value)}
+                  placeholder="Asia/Tashkent"
+                  value={draft.timezone}
+                />
+              </Field>
+            </div>
+
+            <div className="space-y-3">
+              <ToggleSwitch
+                checked={draft.reminder_enabled}
+                description="Har kuni belgilangan vaqtda vazifalar eslatmasini oling"
+                label="Kunlik eslatmalar"
+                onChange={(next) => change('reminder_enabled', next)}
+              />
+
+              <div className="max-w-xs pl-1">
+                <Field htmlFor="settings-reminder-time" label="Eslatma vaqti">
+                  <Input
+                    disabled={!draft.reminder_enabled}
+                    id="settings-reminder-time"
+                    onChange={(event) => change('reminder_time_local', event.target.value)}
+                    required={draft.reminder_enabled}
+                    type="time"
+                    value={draft.reminder_time_local}
+                  />
+                </Field>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <ToggleSwitch
+                checked={draft.weekly_summary_enabled}
+                description="Hafta yakunida natijalar va seriya bo‘yicha hisobot oling"
+                label="Haftalik xulosa"
+                onChange={(next) => change('weekly_summary_enabled', next)}
+              />
+
+              <div className="max-w-xs pl-1">
+                <Field htmlFor="settings-weekly-day" label="Yuboriladigan hafta kuni">
+                  <Select
+                    disabled={!draft.weekly_summary_enabled}
+                    id="settings-weekly-day"
+                    onChange={(event) => change('weekly_summary_weekday', Number(event.target.value))}
+                    value={draft.weekly_summary_weekday}
+                  >
+                    {WEEKDAYS.map((day, index) => (
+                      <option key={day} value={index + 1}>
+                        {day}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              </div>
+            </div>
+
+            {validationErrors.length > 0 && (
+              <StatusBanner title="Tekshiruv xatolari" tone="danger">
+                <ul className="list-inside list-disc space-y-1">
+                  {validationErrors.map((error, index) => (
+                    <li key={`${error}-${index}`}>{error}</li>
+                  ))}
+                </ul>
+              </StatusBanner>
+            )}
+
+            {feedback && (
+              <StatusBanner tone={feedback.kind === 'success' ? 'success' : 'danger'}>
+                {feedback.text}
+              </StatusBanner>
+            )}
+
+            <div className="flex flex-wrap gap-3 pt-1">
+              <Button disabled={!dirty} loading={saving} type="submit" variant="primary">
+                {saving ? 'Saqlanmoqda…' : 'Sozlamalarni saqlash'}
+              </Button>
+              <Button disabled={saving || !dirty} onClick={cancel} variant="secondary">
+                Bekor qilish
+              </Button>
+            </div>
+          </form>
+        </section>
+      </div>
+    </div>
   );
 }

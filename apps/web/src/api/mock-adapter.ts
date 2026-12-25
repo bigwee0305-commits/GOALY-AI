@@ -2,6 +2,8 @@ import type {
   CreateGoalInput,
   CheckIn,
   GoalSummary,
+  Milestone,
+  TodayTaskItem,
   UserPublic,
 } from '@goaly/shared';
 import type { EndpointInput, EndpointName, EndpointResult, EndpointTransport } from './contracts.js';
@@ -9,6 +11,7 @@ import { createEndpointClientError } from './errors.js';
 
 export interface MockAdapterOptions {
   failEndpoint?: EndpointName;
+  preset?: 'minimal' | 'showcase';
 }
 
 const SYNTHETIC_USER: UserPublic = {
@@ -16,7 +19,7 @@ const SYNTHETIC_USER: UserPublic = {
   telegram_id: 900000001,
   first_name: 'Demo User',
   username: 'goaly_demo',
-  language_code: 'en',
+  language_code: 'uz',
   timezone: 'Asia/Tashkent',
   reminder_enabled: true,
   reminder_time_local: '09:00',
@@ -24,6 +27,11 @@ const SYNTHETIC_USER: UserPublic = {
   weekly_summary_weekday: 7,
   created_at: '2026-01-01T00:00:00.000Z',
   updated_at: '2026-01-01T00:00:00.000Z',
+};
+
+const MINIMAL_USER: UserPublic = {
+  ...SYNTHETIC_USER,
+  language_code: 'en',
 };
 
 const SYNTHETIC_GOAL: GoalSummary = {
@@ -54,42 +62,264 @@ const SYNTHETIC_GOAL: GoalSummary = {
   active_task_count: 1,
 };
 
-const SYNTHETIC_TODAY = {
-  date: '2026-12-24',
-  timezone: SYNTHETIC_USER.timezone,
-  summary: { total: 1, completed: 0, remaining: 1 },
-  items: [
-    {
-      id: '00000000-0000-4000-8000-000000000201',
-      goal_id: SYNTHETIC_GOAL.id,
-      goal_title: SYNTHETIC_GOAL.title,
-      title: 'Read 20 pages',
-      recurrence_type: 'daily' as const,
-      progress_mode: 'cumulative' as const,
-      target_amount: 20,
-      unit: 'pages',
-      due_date: null,
-      is_overdue: false,
-      today_check_ins: [],
-      today_total_delta: 0,
-    },
-  ],
-};
-const SYNTHETIC_STATS = {
-  timezone: SYNTHETIC_USER.timezone,
-  active_goals_count: 1,
-  completed_goals_count: 0,
-  today: { completed: 0, total: 1, completion_rate: 0 },
-  streak: { current_days: 3, longest_days: 5, done_days: 5, partial_days: 1 },
-  goals_pace_breakdown: { ahead: 0, on_track: 1, behind: 0 },
-  daily_series: [
-    { date: '2026-12-22', completed_tasks: 1, partial_tasks: 0, skipped_tasks: 0 },
-    { date: '2026-12-23', completed_tasks: 1, partial_tasks: 0, skipped_tasks: 0 },
-    { date: '2026-12-24', completed_tasks: 0, partial_tasks: 0, skipped_tasks: 0 },
-  ],
-};
+const SHOWCASE_GOALS: GoalSummary[] = [
+  {
+    ...SYNTHETIC_GOAL,
+    title: '12 ta kitob o‘qish',
+    description: 'Har kuni kamida 20 sahifa mutolaa qilib yillik rejani bajarish.',
+    unit: 'sahifa',
+    current_value: 744,
+    target_value: 1200,
+    progress_percent: 62,
+    pace_status: 'on_track',
+    days_remaining: 7,
+    priority: 'high',
+    active_task_count: 1,
+  },
+  {
+    id: '00000000-0000-4000-8000-000000000102',
+    user_id: SYNTHETIC_USER.id,
+    title: 'Ingliz tilini B2 darajaga olib chiqish',
+    description: 'Kunlik speaking mashqi va lug‘at takrorlash rejasi.',
+    goal_type: 'language',
+    metric_mode: 'cumulative',
+    metric_direction: 'increase',
+    status: 'active',
+    priority: 'high',
+    unit: 'dars',
+    start_value: 0,
+    target_value: 60,
+    current_value: 48,
+    start_date: '2026-09-01',
+    deadline_date: '2027-02-15',
+    planning_mode: 'rule-based',
+    planning_config: {},
+    completed_at: null,
+    deleted_at: null,
+    created_at: '2026-09-01T00:00:00.000Z',
+    updated_at: '2026-12-24T00:00:00.000Z',
+    progress_percent: 80,
+    pace_status: 'ahead',
+    days_remaining: 52,
+    active_task_count: 1,
+  },
+  {
+    id: '00000000-0000-4000-8000-000000000103',
+    user_id: SYNTHETIC_USER.id,
+    title: 'Oylik 60 km yugurish',
+    description: 'Ertalabki chidamlilik mashg‘ulotlari va sog‘lom odat.',
+    goal_type: 'running',
+    metric_mode: 'cumulative',
+    metric_direction: 'increase',
+    status: 'active',
+    priority: 'medium',
+    unit: 'km',
+    start_value: 0,
+    target_value: 60,
+    current_value: 44,
+    start_date: '2026-12-01',
+    deadline_date: '2026-12-31',
+    planning_mode: 'rule-based',
+    planning_config: {},
+    completed_at: null,
+    deleted_at: null,
+    created_at: '2026-12-01T00:00:00.000Z',
+    updated_at: '2026-12-24T00:00:00.000Z',
+    progress_percent: 73,
+    pace_status: 'ahead',
+    days_remaining: 7,
+    active_task_count: 1,
+  },
+  {
+    id: '00000000-0000-4000-8000-000000000104',
+    user_id: SYNTHETIC_USER.id,
+    title: 'Favqulodda jamg‘arma fondi',
+    description: 'Har hafta muntazam jamg‘arib boriladigan moliyaviy zaxira.',
+    goal_type: 'savings',
+    metric_mode: 'cumulative',
+    metric_direction: 'increase',
+    status: 'active',
+    priority: 'high',
+    unit: 'mln so‘m',
+    start_value: 0,
+    target_value: 20,
+    current_value: 11.4,
+    start_date: '2026-06-01',
+    deadline_date: '2027-03-31',
+    planning_mode: 'rule-based',
+    planning_config: {},
+    completed_at: null,
+    deleted_at: null,
+    created_at: '2026-06-01T00:00:00.000Z',
+    updated_at: '2026-12-24T00:00:00.000Z',
+    progress_percent: 57,
+    pace_status: 'on_track',
+    days_remaining: 96,
+    active_task_count: 0,
+  },
+  {
+    id: '00000000-0000-4000-8000-000000000105',
+    user_id: SYNTHETIC_USER.id,
+    title: 'GOALY MVP ishga tushirish',
+    description: 'Dizayn, test va Telegram Mini App relizini yakunlash.',
+    goal_type: 'business',
+    metric_mode: 'habit',
+    metric_direction: 'increase',
+    status: 'active',
+    priority: 'high',
+    unit: 'kun',
+    start_value: 0,
+    target_value: 30,
+    current_value: 15,
+    start_date: '2026-12-01',
+    deadline_date: '2027-01-15',
+    planning_mode: 'rule-based',
+    planning_config: {},
+    completed_at: null,
+    deleted_at: null,
+    created_at: '2026-12-01T00:00:00.000Z',
+    updated_at: '2026-12-24T00:00:00.000Z',
+    progress_percent: 50,
+    pace_status: 'behind',
+    days_remaining: 21,
+    active_task_count: 1,
+  },
+];
 
-const SYNTHETIC_MILESTONE = {
+const SHOWCASE_DATE = '2026-12-25';
+const MINIMAL_DATE = '2026-12-24';
+
+const MINIMAL_TASKS: TodayTaskItem[] = [
+  {
+    id: '00000000-0000-4000-8000-000000000201',
+    goal_id: SYNTHETIC_GOAL.id,
+    goal_title: SYNTHETIC_GOAL.title,
+    title: 'Read 20 pages',
+    recurrence_type: 'daily',
+    progress_mode: 'cumulative',
+    target_amount: 20,
+    unit: 'pages',
+    due_date: null,
+    is_overdue: false,
+    today_check_ins: [],
+    today_total_delta: 0,
+  },
+];
+
+const SHOWCASE_TASKS: TodayTaskItem[] = [
+  {
+    id: '00000000-0000-4000-8000-000000000201',
+    goal_id: '00000000-0000-4000-8000-000000000101',
+    goal_title: '12 ta kitob o‘qish',
+    title: '20 sahifa kitob o‘qish',
+    recurrence_type: 'daily',
+    progress_mode: 'cumulative',
+    target_amount: 20,
+    unit: 'sahifa',
+    due_date: null,
+    is_overdue: false,
+    today_check_ins: [],
+    today_total_delta: 0,
+  },
+  {
+    id: '00000000-0000-4000-8000-000000000202',
+    goal_id: '00000000-0000-4000-8000-000000000102',
+    goal_title: 'Ingliz tilini B2 darajaga olib chiqish',
+    title: '1 ta speaking mashg‘uloti',
+    recurrence_type: 'daily',
+    progress_mode: 'cumulative',
+    target_amount: 1,
+    unit: 'dars',
+    due_date: null,
+    is_overdue: false,
+    today_check_ins: [],
+    today_total_delta: 0,
+  },
+  {
+    id: '00000000-0000-4000-8000-000000000203',
+    goal_id: '00000000-0000-4000-8000-000000000103',
+    goal_title: 'Oylik 60 km yugurish',
+    title: '5 km ertalabki yugurish',
+    recurrence_type: 'daily',
+    progress_mode: 'cumulative',
+    target_amount: 5,
+    unit: 'km',
+    due_date: null,
+    is_overdue: false,
+    today_check_ins: [],
+    today_total_delta: 0,
+  },
+  {
+    id: '00000000-0000-4000-8000-000000000204',
+    goal_id: '00000000-0000-4000-8000-000000000105',
+    goal_title: 'GOALY MVP ishga tushirish',
+    title: 'Kunlik fokus sessiyasi (90 daqiqa)',
+    recurrence_type: 'daily',
+    progress_mode: 'habit',
+    target_amount: null,
+    unit: null,
+    due_date: null,
+    is_overdue: false,
+    today_check_ins: [],
+    today_total_delta: 0,
+  },
+];
+
+const SHOWCASE_INITIAL_CHECK_INS: CheckIn[] = [
+  {
+    id: '00000000-0000-4000-8000-000000000901',
+    user_id: SYNTHETIC_USER.id,
+    goal_id: '00000000-0000-4000-8000-000000000102',
+    task_id: '00000000-0000-4000-8000-000000000202',
+    task_title_snapshot: '1 ta speaking mashg‘uloti',
+    entry_type: 'cumulative',
+    occurred_on: SHOWCASE_DATE,
+    status: 'done',
+    value_delta: 1,
+    recorded_value: null,
+    note: 'IELTS Part 2 mavzusi',
+    idempotency_key: '00000000-0000-4000-8000-000000000951',
+    voided_at: null,
+    created_at: '2026-12-25T05:30:00.000Z',
+    updated_at: '2026-12-25T05:30:00.000Z',
+  },
+  {
+    id: '00000000-0000-4000-8000-000000000902',
+    user_id: SYNTHETIC_USER.id,
+    goal_id: '00000000-0000-4000-8000-000000000103',
+    task_id: '00000000-0000-4000-8000-000000000203',
+    task_title_snapshot: '5 km ertalabki yugurish',
+    entry_type: 'cumulative',
+    occurred_on: SHOWCASE_DATE,
+    status: 'done',
+    value_delta: 5,
+    recorded_value: null,
+    note: 'Ertalab bog‘da yugurish',
+    idempotency_key: '00000000-0000-4000-8000-000000000952',
+    voided_at: null,
+    created_at: '2026-12-25T03:45:00.000Z',
+    updated_at: '2026-12-25T03:45:00.000Z',
+  },
+  {
+    id: '00000000-0000-4000-8000-000000000903',
+    user_id: SYNTHETIC_USER.id,
+    goal_id: '00000000-0000-4000-8000-000000000101',
+    task_id: '00000000-0000-4000-8000-000000000201',
+    task_title_snapshot: '20 sahifa kitob o‘qish',
+    entry_type: 'cumulative',
+    occurred_on: SHOWCASE_DATE,
+    status: 'partial',
+    value_delta: 12,
+    recorded_value: null,
+    note: 'Ertalab 12 sahifa o‘qildi',
+    idempotency_key: '00000000-0000-4000-8000-000000000953',
+    voided_at: null,
+    created_at: '2026-12-25T04:15:00.000Z',
+    updated_at: '2026-12-25T04:15:00.000Z',
+  },
+];
+
+const SYNTHETIC_MILESTONE: Milestone = {
   id: '00000000-0000-4000-8000-000000000111',
   user_id: SYNTHETIC_USER.id,
   goal_id: SYNTHETIC_GOAL.id,
@@ -97,18 +327,71 @@ const SYNTHETIC_MILESTONE = {
   sort_order: 0,
   target_value: 500,
   target_date: '2026-06-30',
-  status: 'pending' as const,
+  status: 'pending',
   completed_at: null,
   created_at: '2026-01-01T00:00:00.000Z',
   updated_at: '2026-01-01T00:00:00.000Z',
 };
 
+const SHOWCASE_MILESTONES: Record<string, Milestone[]> = {
+  '00000000-0000-4000-8000-000000000101': [
+    { ...SYNTHETIC_MILESTONE, status: 'completed', completed_at: '2026-06-18T10:00:00.000Z' },
+    {
+      ...SYNTHETIC_MILESTONE,
+      id: '00000000-0000-4000-8000-000000000112',
+      title: '10 ta kitob marrasi',
+      sort_order: 1,
+      target_value: 1000,
+      target_date: '2026-11-30',
+      status: 'pending',
+    },
+  ],
+  '00000000-0000-4000-8000-000000000102': [
+    {
+      ...SYNTHETIC_MILESTONE,
+      id: '00000000-0000-4000-8000-000000000113',
+      goal_id: '00000000-0000-4000-8000-000000000102',
+      title: 'B1 yakuniy sinov',
+      sort_order: 0,
+      target_value: 30,
+      target_date: '2026-11-15',
+      status: 'completed',
+      completed_at: '2026-11-12T12:00:00.000Z',
+    },
+    {
+      ...SYNTHETIC_MILESTONE,
+      id: '00000000-0000-4000-8000-000000000114',
+      goal_id: '00000000-0000-4000-8000-000000000102',
+      title: 'B2 mock imtihon',
+      sort_order: 1,
+      target_value: 60,
+      target_date: '2027-02-10',
+      status: 'pending',
+    },
+  ],
+};
+
+function isTaskCompleted(task: TodayTaskItem, checkIns: readonly CheckIn[]): { completed: boolean; totalDelta: number } {
+  const totalDelta = checkIns.reduce((sum, item) => sum + (item.value_delta ?? 0), 0);
+  const hasAction = checkIns.some((item) => item.status === 'done' || item.status === 'partial');
+  const completed =
+    hasAction &&
+    (task.progress_mode !== 'cumulative' ||
+      task.target_amount === null ||
+      totalDelta >= task.target_amount);
+  return { completed, totalDelta };
+}
+
 export function createMockAdapter(options: MockAdapterOptions = {}): EndpointTransport {
-  let currentUser: UserPublic = { ...SYNTHETIC_USER };
-  let goals: GoalSummary[] = [SYNTHETIC_GOAL];
-  let todayCheckIns: CheckIn[] = [];
-  let nextId = 102;
+  const showcase = options.preset === 'showcase';
+  const todayDate = showcase ? SHOWCASE_DATE : MINIMAL_DATE;
+  let currentUser: UserPublic = { ...(showcase ? SYNTHETIC_USER : MINIMAL_USER) };
+  let goals: GoalSummary[] = (showcase ? SHOWCASE_GOALS : [SYNTHETIC_GOAL]).map((item) => ({ ...item }));
+  const baseTasks: TodayTaskItem[] = (showcase ? SHOWCASE_TASKS : MINIMAL_TASKS).map((item) => ({ ...item }));
+  let todayCheckIns: CheckIn[] = showcase ? SHOWCASE_INITIAL_CHECK_INS.map((item) => ({ ...item })) : [];
+  let nextId = 300;
   const now = '2026-01-01T00:00:00.000Z';
+
   return {
     async call<Name extends EndpointName>(
       name: Name,
@@ -124,14 +407,19 @@ export function createMockAdapter(options: MockAdapterOptions = {}): EndpointTra
 
       if (name === 'listGoals') {
         const query = input as EndpointInput<'listGoals'>;
-        return { items: goals.slice(0, Number(query.limit ?? 20)), next_cursor: null } as unknown as EndpointResult<Name>;
+        const filtered = query.status ? goals.filter((goal) => goal.status === query.status) : goals;
+        return {
+          items: filtered.slice(0, Number(query.limit ?? 20)),
+          next_cursor: null,
+        } as unknown as EndpointResult<Name>;
       }
+
       if (name === 'createGoal') {
         const data = input as CreateGoalInput;
         const id = `00000000-0000-4000-8000-${String(nextId++).padStart(12, '0')}`;
         const goal = {
           id,
-          user_id: SYNTHETIC_USER.id,
+          user_id: currentUser.id,
           title: data.title,
           description: data.description ?? null,
           goal_type: data.goal_type,
@@ -152,51 +440,103 @@ export function createMockAdapter(options: MockAdapterOptions = {}): EndpointTra
           created_at: now,
           updated_at: now,
         };
+        const deadlineMs = Date.parse(`${data.deadline_date}T00:00:00.000Z`);
+        const todayMs = Date.parse(`${todayDate}T00:00:00.000Z`);
+        const daysRemaining = Number.isFinite(deadlineMs)
+          ? Math.max(0, Math.round((deadlineMs - todayMs) / 86_400_000))
+          : 0;
         const summary: GoalSummary = {
           ...goal,
           progress_percent: 0,
           pace_status: 'on_track',
-          days_remaining: 0,
+          days_remaining: daysRemaining,
           active_task_count: 0,
         };
         goals = [summary, ...goals];
         return { goal, milestones: [], tasks: [], notices: [] } as unknown as EndpointResult<Name>;
       }
+
       if (name === 'getGoal') {
         const { goal_id } = input as EndpointInput<'getGoal'>;
         const goal = goals.find((item) => item.id === goal_id);
-        if (!goal) throw createEndpointClientError('endpoint', 'Maqsad topilmadi', { type: 'ENDPOINT_ERROR', code: 'NOT_FOUND' });
+        if (!goal) {
+          throw createEndpointClientError('endpoint', 'Maqsad topilmadi', {
+            type: 'ENDPOINT_ERROR',
+            code: 'NOT_FOUND',
+          });
+        }
+        const milestones = showcase
+          ? (SHOWCASE_MILESTONES[goal.id] ?? [])
+          : goal.id === SYNTHETIC_GOAL.id
+            ? [SYNTHETIC_MILESTONE]
+            : [];
         return {
           goal,
-          milestones: goal.id === SYNTHETIC_GOAL.id ? [SYNTHETIC_MILESTONE] : [],
+          milestones,
           tasks: [],
           recent_check_ins: todayCheckIns.filter((item) => item.goal_id === goal.id).slice(-50).reverse(),
-          metrics: { progress_percent: goal.progress_percent, pace_status: goal.pace_status, days_remaining: goal.days_remaining, required_daily_rate: null, current_daily_rate: null, streak_days: 0 },
+          metrics: {
+            progress_percent: goal.progress_percent,
+            pace_status: goal.pace_status,
+            days_remaining: goal.days_remaining,
+            required_daily_rate: null,
+            current_daily_rate: null,
+            streak_days: showcase ? 5 : 0,
+          },
         } as unknown as EndpointResult<Name>;
       }
+
       if (name === 'getTodayTasks') {
         const query = input as EndpointInput<'getTodayTasks'>;
-        const date = query.date ?? SYNTHETIC_TODAY.date;
-        const task = SYNTHETIC_TODAY.items[0]!;
-        const checkIns = todayCheckIns.filter((item) => item.task_id === task.id && item.occurred_on === date);
-        const totalDelta = checkIns.reduce((sum, item) => sum + (item.value_delta ?? 0), 0);
-        const hasAction = checkIns.some((item) => item.status === 'done' || item.status === 'partial');
-        const completed = hasAction && (task.progress_mode !== 'cumulative' || task.target_amount === null || totalDelta >= task.target_amount);
+        const date = query.date ?? todayDate;
+        const activeGoalIds = new Set(goals.filter((goal) => goal.status === 'active').map((goal) => goal.id));
+        const visibleTasks = baseTasks.filter((task) => activeGoalIds.has(task.goal_id));
+        let completedCount = 0;
+        const items = visibleTasks.map((task) => {
+          const checkIns = todayCheckIns.filter((item) => item.task_id === task.id && item.occurred_on === date);
+          const { completed, totalDelta } = isTaskCompleted(task, checkIns);
+          if (completed) completedCount += 1;
+          return {
+            ...task,
+            today_check_ins: checkIns,
+            today_total_delta: totalDelta,
+          };
+        });
         return {
-          ...SYNTHETIC_TODAY,
           date,
-          summary: { total: 1, completed: completed ? 1 : 0, remaining: completed ? 0 : 1 },
-          items: [{ ...task, today_check_ins: checkIns, today_total_delta: totalDelta }],
+          timezone: currentUser.timezone,
+          summary: {
+            total: items.length,
+            completed: completedCount,
+            remaining: Math.max(0, items.length - completedCount),
+          },
+          items,
         } as unknown as EndpointResult<Name>;
       }
+
       if (name === 'createCheckIn') {
         const data = input as EndpointInput<'createCheckIn'>;
         const goal = goals.find((item) => item.id === data.goal_id);
-        if (!goal) throw createEndpointClientError('endpoint', 'Maqsad topilmadi', { type: 'ENDPOINT_ERROR', code: 'NOT_FOUND' });
+        if (!goal) {
+          throw createEndpointClientError('endpoint', 'Maqsad topilmadi', {
+            type: 'ENDPOINT_ERROR',
+            code: 'NOT_FOUND',
+          });
+        }
         const taskId = data.task_id ?? null;
-        const task = taskId === SYNTHETIC_TODAY.items[0]!.id ? SYNTHETIC_TODAY.items[0] : undefined;
-        if (taskId && !task) throw createEndpointClientError('endpoint', 'Vazifa topilmadi', { type: 'ENDPOINT_ERROR', code: 'NOT_FOUND' });
-        if (task && task.goal_id !== goal.id) throw createEndpointClientError('endpoint', 'Vazifa topilmadi', { type: 'ENDPOINT_ERROR', code: 'NOT_FOUND' });
+        const task = taskId ? baseTasks.find((item) => item.id === taskId) : undefined;
+        if (taskId && !task) {
+          throw createEndpointClientError('endpoint', 'Vazifa topilmadi', {
+            type: 'ENDPOINT_ERROR',
+            code: 'NOT_FOUND',
+          });
+        }
+        if (task && task.goal_id !== goal.id) {
+          throw createEndpointClientError('endpoint', 'Vazifa topilmadi', {
+            type: 'ENDPOINT_ERROR',
+            code: 'NOT_FOUND',
+          });
+        }
         const previous = todayCheckIns.find((item) => item.idempotency_key === data.idempotency_key);
         if (previous) {
           return {
@@ -214,7 +554,7 @@ export function createMockAdapter(options: MockAdapterOptions = {}): EndpointTra
         }
         const checkIn: CheckIn = {
           id: `00000000-0000-4000-8000-${String(nextId++).padStart(12, '0')}`,
-          user_id: SYNTHETIC_USER.id,
+          user_id: currentUser.id,
           goal_id: goal.id,
           task_id: taskId,
           task_title_snapshot: task?.title ?? null,
@@ -230,50 +570,94 @@ export function createMockAdapter(options: MockAdapterOptions = {}): EndpointTra
           updated_at: now,
         };
         todayCheckIns = [...todayCheckIns, checkIn];
-        const currentValue = checkIn.recorded_value ?? goal.current_value + (checkIn.value_delta ?? 0);
-        goals = goals.map((item) => item.id === goal.id
-          ? { ...item, current_value: currentValue, progress_percent: Math.min(100, Math.round((currentValue / Math.max(1, item.target_value)) * 100)), updated_at: now }
-          : item);
+        const increment =
+          checkIn.entry_type === 'habit' && checkIn.status !== 'skipped'
+            ? 1
+            : (checkIn.value_delta ?? 0);
+        const currentValue = checkIn.recorded_value ?? goal.current_value + increment;
+        const progressPercent = Math.min(100, Math.round((currentValue / Math.max(1, goal.target_value)) * 100));
+        goals = goals.map((item) =>
+          item.id === goal.id
+            ? { ...item, current_value: currentValue, progress_percent: progressPercent, updated_at: now }
+            : item,
+        );
         return {
           check_in: checkIn,
           goal_progress: {
             goal_id: goal.id,
             current_value: currentValue,
             target_value: goal.target_value,
-            progress_percent: Math.min(100, Math.round((currentValue / Math.max(1, goal.target_value)) * 100)),
+            progress_percent: progressPercent,
             pace_status: goal.pace_status,
             goal_completed: currentValue >= goal.target_value,
           },
           idempotent_replay: false,
         } as unknown as EndpointResult<Name>;
       }
+
       if (name === 'getStats') {
         const query = input as EndpointInput<'getStats'>;
         const days = query.range === '7d' ? 7 : query.range === '90d' ? 90 : 30;
-        const finalDate = new Date(`${SYNTHETIC_TODAY.date}T00:00:00.000Z`);
+        const finalDate = new Date(`${todayDate}T00:00:00.000Z`);
         const dailySeries = Array.from({ length: days }, (_, index) => {
           const date = new Date(finalDate);
           date.setUTCDate(finalDate.getUTCDate() - (days - index - 1));
           const dateLabel = date.toISOString().slice(0, 10);
           const dayIndex = Math.floor(date.getTime() / 86_400_000);
           const checkIns = todayCheckIns.filter((item) => item.occurred_on === dateLabel);
-          const seeded = dateLabel === SYNTHETIC_TODAY.date ? [] : [{ completed_tasks: dayIndex % 6 === 0 ? 1 : 0, partial_tasks: dayIndex % 9 === 0 ? 1 : 0, skipped_tasks: dayIndex % 11 === 0 ? 1 : 0 }];
-          return {
-            date: dateLabel,
-            completed_tasks: checkIns.length ? checkIns.filter((item) => item.status === 'done').length : seeded[0]?.completed_tasks ?? 0,
-            partial_tasks: checkIns.length ? checkIns.filter((item) => item.status === 'partial').length : seeded[0]?.partial_tasks ?? 0,
-            skipped_tasks: checkIns.length ? checkIns.filter((item) => item.status === 'skipped').length : seeded[0]?.skipped_tasks ?? 0,
-          };
+          if (checkIns.length > 0) {
+            return {
+              date: dateLabel,
+              completed_tasks: checkIns.filter((item) => item.status === 'done').length,
+              partial_tasks: checkIns.filter((item) => item.status === 'partial').length,
+              skipped_tasks: checkIns.filter((item) => item.status === 'skipped').length,
+            };
+          }
+          if (showcase) {
+            const pattern = [
+              { completed_tasks: 3, partial_tasks: 1, skipped_tasks: 0 },
+              { completed_tasks: 4, partial_tasks: 0, skipped_tasks: 0 },
+              { completed_tasks: 2, partial_tasks: 1, skipped_tasks: 1 },
+              { completed_tasks: 3, partial_tasks: 0, skipped_tasks: 0 },
+              { completed_tasks: 4, partial_tasks: 0, skipped_tasks: 0 },
+              { completed_tasks: 0, partial_tasks: 1, skipped_tasks: 1 },
+              { completed_tasks: 3, partial_tasks: 1, skipped_tasks: 0 },
+            ];
+            const slot = pattern[((dayIndex % pattern.length) + pattern.length) % pattern.length]!;
+            return { date: dateLabel, ...slot };
+          }
+          const seeded =
+            dateLabel === todayDate
+              ? { completed_tasks: 0, partial_tasks: 0, skipped_tasks: 0 }
+              : {
+                  completed_tasks: dayIndex % 6 === 0 ? 1 : 0,
+                  partial_tasks: dayIndex % 9 === 0 ? 1 : 0,
+                  skipped_tasks: dayIndex % 11 === 0 ? 1 : 0,
+                };
+          return { date: dateLabel, ...seeded };
         });
-        const todaysCheckIns = todayCheckIns.filter((item) => item.occurred_on === SYNTHETIC_TODAY.date);
-        const taskHasAction = todaysCheckIns.some((item) => item.task_id === SYNTHETIC_TODAY.items[0]!.id && (item.status === 'done' || item.status === 'partial'));
-        const taskDelta = todaysCheckIns.filter((item) => item.task_id === SYNTHETIC_TODAY.items[0]!.id).reduce((sum, item) => sum + (item.value_delta ?? 0), 0);
-        const todayCompleted = taskHasAction && taskDelta >= (SYNTHETIC_TODAY.items[0]!.target_amount ?? 0) ? 1 : 0;
+
+        const activeGoalIds = new Set(goals.filter((goal) => goal.status === 'active').map((goal) => goal.id));
+        const visibleTasks = baseTasks.filter((task) => activeGoalIds.has(task.goal_id));
+        let todayCompleted = 0;
+        for (const task of visibleTasks) {
+          const checkIns = todayCheckIns.filter((item) => item.task_id === task.id && item.occurred_on === todayDate);
+          if (isTaskCompleted(task, checkIns).completed) todayCompleted += 1;
+        }
+        const todayTotal = visibleTasks.length;
+
         return {
-          ...SYNTHETIC_STATS,
+          timezone: currentUser.timezone,
           active_goals_count: goals.filter((item) => item.status === 'active').length,
-          completed_goals_count: goals.filter((item) => item.status === 'completed').length,
-          today: { completed: todayCompleted, total: 1, completion_rate: todayCompleted ? 100 : 0 },
+          completed_goals_count: goals.filter((item) => item.status === 'completed').length + (showcase ? 2 : 0),
+          today: {
+            completed: todayCompleted,
+            total: todayTotal,
+            completion_rate: todayTotal > 0 ? Math.round((todayCompleted / todayTotal) * 100) : 0,
+          },
+          streak: showcase
+            ? { current_days: 6, longest_days: 14, done_days: 22, partial_days: 5 }
+            : { current_days: 3, longest_days: 5, done_days: 5, partial_days: 1 },
           goals_pace_breakdown: {
             ahead: goals.filter((item) => item.status === 'active' && item.pace_status === 'ahead').length,
             on_track: goals.filter((item) => item.status === 'active' && item.pace_status === 'on_track').length,
@@ -282,6 +666,7 @@ export function createMockAdapter(options: MockAdapterOptions = {}): EndpointTra
           daily_series: dailySeries,
         } as unknown as EndpointResult<Name>;
       }
+
       if (name === 'updateGoal') {
         const { goal_id, ...patch } = input as EndpointInput<'updateGoal'>;
         let updated: GoalSummary | undefined;
@@ -290,19 +675,32 @@ export function createMockAdapter(options: MockAdapterOptions = {}): EndpointTra
           updated = { ...goal, ...patch, updated_at: now };
           return updated;
         });
-        if (!updated) throw createEndpointClientError('endpoint', 'Maqsad topilmadi', { type: 'ENDPOINT_ERROR', code: 'NOT_FOUND' });
+        if (!updated) {
+          throw createEndpointClientError('endpoint', 'Maqsad topilmadi', {
+            type: 'ENDPOINT_ERROR',
+            code: 'NOT_FOUND',
+          });
+        }
         return { goal: updated, recalculated: false } as unknown as EndpointResult<Name>;
       }
+
       if (name === 'deleteGoal') {
         const { goal_id } = input as EndpointInput<'deleteGoal'>;
         const existing = goals.find((goal) => goal.id === goal_id);
-        if (!existing) throw createEndpointClientError('endpoint', 'Maqsad topilmadi', { type: 'ENDPOINT_ERROR', code: 'NOT_FOUND' });
+        if (!existing) {
+          throw createEndpointClientError('endpoint', 'Maqsad topilmadi', {
+            type: 'ENDPOINT_ERROR',
+            code: 'NOT_FOUND',
+          });
+        }
         goals = goals.filter((goal) => goal.id !== goal_id);
         return { id: goal_id, status: 'archived', deleted_at: now } as EndpointResult<Name>;
       }
+
       if (name === 'getProfile') {
         return { user: currentUser } as EndpointResult<Name>;
       }
+
       if (name === 'updateSettings') {
         currentUser = {
           ...currentUser,
@@ -311,6 +709,7 @@ export function createMockAdapter(options: MockAdapterOptions = {}): EndpointTra
         };
         return { user: currentUser } as EndpointResult<Name>;
       }
+
       throw createEndpointClientError('unknown', `Unknown mock endpoint: ${String(name)}.`);
     },
   };

@@ -1,0 +1,168 @@
+/*
+ * GOALY AI — Modern Gradient Design Tokens (Dark & Light)
+ *
+ * Centralized design tokens for surfaces, typography, brand gradients,
+ * semantic status colors, radii, shadows, focus states, and Telegram Mini App
+ * safe-area / viewport integration.
+ */
+
+:root {
+  /* Typography */
+  --goaly-font-sans:
+    'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, sans-serif;
+  --goaly-font-mono:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New',
+    monospace;
+
+  /* Spacing & Layout */
+  --goaly-container-max: 72rem;
+  --goaly-safe-top: env(safe-area-inset-top, 0px);
+  --goaly-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --goaly-safe-left: env(safe-area-inset-left, 0px);
+  --goaly-safe-right: env(safe-area-inset-right, 0px);
+  --goaly-viewport-height: 100dvh;
+
+  /* Radii */
+  --goaly-radius-sm: 0.5rem;
+  --goaly-radius-md: 0.75rem;
+  --goaly-radius-lg: 1rem;
+  --goaly-radius-xl: 1.25rem;
+  --goaly-radius-full: 9999px;
+
+  /* Motion */
+  --goaly-duration-fast: 140ms;
+  --goaly-duration-normal: 200ms;
+  --goaly-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Default (Dark) tokens so un-hydrated renders remain dark-safe */
+  color-scheme: dark;
+  --goaly-bg-canvas: #060b18;
+  --goaly-bg-ambient:
+    radial-gradient(60rem 34rem at 10% -10%, rgba(79, 70, 229, 0.22), transparent 60%),
+    radial-gradient(50rem 30rem at 92% -5%, rgba(124, 58, 237, 0.16), transparent 58%);
+  --goaly-bg-surface: rgba(15, 23, 42, 0.86);
+  --goaly-bg-surface-solid: #0f172a;
+  --goaly-bg-surface-elevated: #141f38;
+  --goaly-bg-surface-subtle: rgba(9, 15, 30, 0.78);
+  --goaly-bg-surface-hover: rgba(30, 41, 59, 0.75);
+  --goaly-bg-chrome: rgba(6, 11, 24, 0.88);
+  --goaly-bg-gradient-card:
+    linear-gradient(145deg, rgba(30, 27, 75, 0.72) 0%, rgba(15, 23, 42, 0.92) 60%, rgba(23, 37, 84, 0.62) 100%);
+
+  --goaly-border-subtle: rgba(148, 163, 184, 0.14);
+  --goaly-border-default: rgba(148, 163, 184, 0.24);
+  --goaly-border-strong: rgba(129, 140, 248, 0.48);
+
+  --goaly-text-primary: #f8fafc;
+  --goaly-text-secondary: #cbd5e1;
+  --goaly-text-muted: #94a3b8;
+  --goaly-text-inverse: #ffffff;
+
+  --goaly-accent-primary: #6366f1;
+  --goaly-accent-secondary: #8b5cf6;
+  --goaly-accent-tertiary: #3b82f6;
+  --goaly-accent-text: #a5b4fc;
+  --goaly-accent-soft: rgba(99, 102, 241, 0.16);
+  --goaly-accent-border: rgba(129, 140, 248, 0.34);
+
+  --goaly-gradient-brand: linear-gradient(135deg, #4f46e5 0%, #7c3aed 55%, #2563eb 100%);
+  --goaly-gradient-brand-hover: linear-gradient(135deg, #6366f1 0%, #8b5cf6 55%, #3b82f6 100%);
+  --goaly-gradient-progress: linear-gradient(90deg, #6366f1 0%, #8b5cf6 55%, #38bdf8 100%);
+
+  --goaly-success-solid: #10b981;
+  --goaly-success-text: #6ee7b7;
+  --goaly-success-soft: rgba(16, 185, 129, 0.14);
+  --goaly-success-border: rgba(52, 211, 153, 0.3);
+
+  --goaly-warning-solid: #f59e0b;
+  --goaly-warning-text: #fde68a;
+  --goaly-warning-soft: rgba(245, 158, 11, 0.14);
+  --goaly-warning-border: rgba(251, 191, 36, 0.32);
+
+  --goaly-danger-solid: #e11d48;
+  --goaly-danger-text: #fda4af;
+  --goaly-danger-soft: rgba(244, 63, 94, 0.14);
+  --goaly-danger-border: rgba(251, 113, 133, 0.34);
+
+  --goaly-info-solid: #0284c7;
+  --goaly-info-text: #7dd3fc;
+  --goaly-info-soft: rgba(56, 189, 248, 0.14);
+  --goaly-info-border: rgba(56, 189, 248, 0.32);
+
+  --goaly-progress-track: rgba(30, 41, 59, 0.9);
+  --goaly-focus-ring: #818cf8;
+  --goaly-focus-ring-soft: rgba(129, 140, 248, 0.28);
+
+  --goaly-shadow-sm: 0 1px 2px rgba(2, 6, 23, 0.45);
+  --goaly-shadow-md: 0 8px 24px -6px rgba(2, 6, 23, 0.65), 0 2px 6px rgba(2, 6, 23, 0.4);
+  --goaly-shadow-brand: 0 10px 26px -8px rgba(99, 102, 241, 0.55);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --goaly-bg-canvas: #f8fafc;
+  --goaly-bg-ambient:
+    radial-gradient(56rem 30rem at 8% -12%, rgba(99, 102, 241, 0.10), transparent 58%),
+    radial-gradient(48rem 26rem at 92% -8%, rgba(139, 92, 246, 0.08), transparent 56%);
+  --goaly-bg-surface: #ffffff;
+  --goaly-bg-surface-solid: #ffffff;
+  --goaly-bg-surface-elevated: #ffffff;
+  --goaly-bg-surface-subtle: #f1f5f9;
+  --goaly-bg-surface-hover: #eef2ff;
+  --goaly-bg-chrome: rgba(255, 255, 255, 0.90);
+  --goaly-bg-gradient-card:
+    linear-gradient(145deg, rgba(238, 242, 255, 0.92) 0%, #ffffff 58%, rgba(245, 243, 255, 0.88) 100%);
+
+  --goaly-border-subtle: rgba(15, 23, 42, 0.08);
+  --goaly-border-default: rgba(15, 23, 42, 0.14);
+  --goaly-border-strong: rgba(79, 70, 229, 0.36);
+
+  --goaly-text-primary: #0f172a;
+  --goaly-text-secondary: #334155;
+  --goaly-text-muted: #475569;
+  --goaly-text-inverse: #ffffff;
+
+  --goaly-accent-primary: #4f46e5;
+  --goaly-accent-secondary: #7c3aed;
+  --goaly-accent-tertiary: #2563eb;
+  --goaly-accent-text: #4338ca;
+  --goaly-accent-soft: rgba(79, 70, 229, 0.10);
+  --goaly-accent-border: rgba(79, 70, 229, 0.24);
+
+  --goaly-gradient-brand: linear-gradient(135deg, #4f46e5 0%, #6d28d9 60%, #2563eb 100%);
+  --goaly-gradient-brand-hover: linear-gradient(135deg, #4338ca 0%, #5b21b6 60%, #1d4ed8 100%);
+  --goaly-gradient-progress: linear-gradient(90deg, #4f46e5 0%, #7c3aed 60%, #2563eb 100%);
+
+  --goaly-success-solid: #059669;
+  --goaly-success-text: #047857;
+  --goaly-success-soft: rgba(16, 185, 129, 0.12);
+  --goaly-success-border: rgba(5, 150, 105, 0.28);
+
+  --goaly-warning-solid: #d97706;
+  --goaly-warning-text: #92400e;
+  --goaly-warning-soft: rgba(245, 158, 11, 0.14);
+  --goaly-warning-border: rgba(217, 119, 6, 0.30);
+
+  --goaly-danger-solid: #e11d48;
+  --goaly-danger-text: #be123c;
+  --goaly-danger-soft: rgba(244, 63, 94, 0.10);
+  --goaly-danger-border: rgba(225, 29, 72, 0.26);
+
+  --goaly-info-solid: #0284c7;
+  --goaly-info-text: #0369a1;
+  --goaly-info-soft: rgba(14, 165, 233, 0.12);
+  --goaly-info-border: rgba(2, 132, 199, 0.26);
+
+  --goaly-progress-track: #e2e8f0;
+  --goaly-focus-ring: #4f46e5;
+  --goaly-focus-ring-soft: rgba(79, 70, 229, 0.22);
+
+  --goaly-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --goaly-shadow-md: 0 10px 24px -10px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.05);
+  --goaly-shadow-brand: 0 10px 24px -8px rgba(79, 70, 229, 0.42);
+}

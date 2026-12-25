@@ -3,13 +3,19 @@ import type { TelegramServerlessSurface } from '../api/telegram-adapter.js';
 export interface TelegramWebAppSurface {
   Serverless?: TelegramServerlessSurface;
   ready?: () => void;
+  colorScheme?: unknown;
   themeParams?: Record<string, unknown>;
   viewportHeight?: unknown;
   viewportStableHeight?: unknown;
   isExpanded?: unknown;
+  onEvent?: (eventType: string, handler: () => void) => void;
+  offEvent?: (eventType: string, handler: () => void) => void;
+  setHeaderColor?: (color: string) => void;
+  setBackgroundColor?: (color: string) => void;
 }
 
 export interface TelegramRuntimeSnapshot {
+  colorScheme?: 'light' | 'dark';
   themeParams: Readonly<Record<string, string>>;
   viewport: {
     height?: number;
@@ -46,8 +52,13 @@ export function readTelegramRuntimeSnapshot(
     const height = finiteNumber(webApp?.viewportHeight);
     const stableHeight = finiteNumber(webApp?.viewportStableHeight);
     const isExpanded = typeof webApp?.isExpanded === 'boolean' ? webApp.isExpanded : undefined;
+    const colorScheme =
+      webApp?.colorScheme === 'light' || webApp?.colorScheme === 'dark'
+        ? webApp.colorScheme
+        : undefined;
 
     return {
+      ...(colorScheme !== undefined ? { colorScheme } : {}),
       themeParams,
       viewport: {
         ...(height !== undefined ? { height } : {}),

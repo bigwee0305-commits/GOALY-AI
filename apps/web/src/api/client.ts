@@ -29,7 +29,10 @@ export interface CreateApiClientOptions {
 }
 
 export function createApiClient(options: CreateApiClientOptions): EndpointTransport {
-  if (options.mode === 'mock' || options.mode === 'demo') return createMockAdapter(options.mock);
+  if (options.mode === 'mock') return createMockAdapter(options.mock);
+  if (options.mode === 'demo') {
+    return createMockAdapter({ preset: 'showcase', ...options.mock });
+  }
   return createTelegramAdapter(options.getTelegramServerless);
 }
 

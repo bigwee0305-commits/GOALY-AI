@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import {
   createModeScopedCheckInSchema,
   type CheckIn,
@@ -9,20 +9,61 @@ import {
   type TodayTaskItem,
   type TodayTasksResponse,
 } from '@goaly/shared';
-import { api } from '../api/index.js';
 import type { ApiMode } from '../api/client.js';
 import { getUserFacingErrorMessage } from '../api/errors.js';
-import { DemoLabel, PageHeading, SurfaceCard } from '../components/ui.js';
+import { api } from '../api/index.js';
+import {
+  CheckCircleIcon,
+  CheckIcon,
+  CheckListIcon,
+  FlameIcon,
+  PlusIcon,
+  TargetIcon,
+} from '../components/icons.js';
+import {
+  Badge,
+  Button,
+  clampProgress,
+  DemoLabel,
+  EmptyState,
+  Field,
+  Input,
+  Select,
+  Skeleton,
+  StatusBanner,
+  Textarea,
+} from '../components/ui.js';
 import { createRequestSequence, createSubmissionGuard } from './goals-model.js';
+import {
+  buildTaskCheckInPayload,
+  canOneTapCompleteTask,
+  createIdempotencyKey,
+  formatCompactDeadline,
+  formatMetricValue,
+  formatUzbekDate,
+  getRemainingTaskAmount,
+  RECURRENCE_LABELS,
+} from './home-model.js';
 import { getTasksViewState, getTodayTaskState } from './tasks-model.js';
+
+function cssVar(name: string, value: string | number): CSSProperties {
+  return { [name]: value } as CSSProperties;
+}
 
 function getErrorMessage(error: unknown) {
   return getUserFacingErrorMessage(error, 'So‘rov bajarilmadi. Qayta urinib ko‘ring.');
 }
 
-function today() { return new Date().toISOString().slice(0, 10); }
+function today() {
+  return new Date().toISOString().slice(0, 10);
+}
+
 function statusLabel(status: CheckInStatus) {
-  return status === 'done' ? 'Bajarildi' : status === 'partial' ? 'Qisman bajarildi' : 'O‘tkazib yuborildi';
+  return status === 'done'
+    ? 'Bajarildi'
+    : status === 'partial'
+      ? 'Qisman'
+      : 'O‘tkazib yuborildi';
 }
 
 function CheckInForm({
@@ -44,12 +85,17 @@ function CheckInForm({
 }) {
   const [goalId, setGoalId] = useState(task?.goal_id ?? goals[0]?.id ?? '');
   const [status, setStatus] = useState<CheckInStatus>(initialStatus);
-  const [value, setValue] = useState(task?.target_amount ? String(task.target_amount) : '');
+  const remaining = task ? getRemainingTaskAmount(task) : null;
+  const [value, setValue] = useState(
+    remaining && remaining > 0 ? String(remaining) : task?.target_amount ? String(task.target_amount) : '',
+  );
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
+
   const selectedGoal = goals.find((goal) => goal.id === goalId);
-  const mode: MetricMode = task?.goal_id === goalId ? task.progress_mode : selectedGoal?.metric_mode ?? 'habit';
-  const unit = task?.goal_id === goalId ? task.unit ?? selectedGoal?.unit : selectedGoal?.unit;
+  const mode: MetricMode =
+    task?.goal_id === goalId ? task.progress_mode : (selectedGoal?.metric_mode ?? 'habit');
+  const unit = task?.goal_id === goalId ? (task.unit ?? selectedGoal?.unit) : selectedGoal?.unit;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -66,7 +112,7 @@ function CheckInForm({
       recorded_value: mode === 'measurement' && status === 'done' ? numericValue : null,
       note: note.trim() || null,
       occurred_on: occurredOn,
-      idempotency_key: globalThis.crypto.randomUUID(),
+      idempotency_key: createIdempotencyKey(),
     } satisfies CreateCheckInInput;
     const parsed = createModeScopedCheckInSchema(mode).safeParse(input);
     if (!parsed.success) {
@@ -76,50 +122,108 @@ function CheckInForm({
     await onSubmit(goalId, parsed.data);
   }
 
-  const allowedStatuses: CheckInStatus[] = mode === 'measurement' ? ['done', 'skipped'] : ['done', 'partial', 'skipped'];
-  const inputClass = 'mt-1 min-h-11 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-400/20';
+  const allowedStatuses: CheckInStatus[] =
+    mode === 'measurement' ? ['done', 'skipped'] : ['done', 'partial', 'skipped'];
+
   return (
-    <SurfaceCard className="mb-5" aria-label="Progress check-in shakli">
-      <h2 className="text-lg font-semibold text-white">Progress qaydi</h2>
-      {!task && (
-        <label className="mt-4 block text-sm font-medium text-slate-300">
-          Maqsad
-          <select className={inputClass} onChange={(event) => setGoalId(event.target.value)} value={goalId}>
-            {goals.map((goal) => <option key={goal.id} value={goal.id}>{goal.title} · {goal.unit}</option>)}
-          </select>
-        </label>
-      )}
-      <form className="mt-4 space-y-4" onSubmit={(event) => void submit(event)}>
-        <p className="text-xs text-slate-400">Kirish turi: {mode === 'cumulative' ? 'yig‘iluvchi qiymat' : mode === 'measurement' ? 'o‘lchov' : 'odat'}</p>
-        <label className="block text-sm font-medium text-slate-300">
-          Holat
-          <select className={inputClass} onChange={(event) => setStatus(event.target.value as CheckInStatus)} value={status}>
-            {allowedStatuses.map((option) => <option key={option} value={option}>{statusLabel(option)}</option>)}
-          </select>
-        </label>
-        {mode === 'cumulative' && status !== 'skipped' && (
-          <label className="block text-sm font-medium text-slate-300">
-            Qo‘shilgan qiymat ({unit})
-            <input className={inputClass} inputMode="decimal" min="0.01" onChange={(event) => setValue(event.target.value)} required type="number" value={value} />
-          </label>
+    <section aria-label="Progress check-in shakli" className="goaly-card">
+      <div className="goaly-card-heading">
+        <div>
+          <h2>{task ? `Progress qaydi — ${task.title}` : 'Yangi progress qaydi'}</h2>
+          <p className="mt-1 text-xs text-[var(--goaly-muted)]">
+            Kirish turi:{' '}
+            {mode === 'cumulative' ? 'yig‘iluvchi qiymat' : mode === 'measurement' ? 'o‘lchov' : 'odat'}
+          </p>
+        </div>
+        <Button onClick={onCancel} size="sm" variant="ghost">
+          Yopish
+        </Button>
+      </div>
+
+      <form className="space-y-4" onSubmit={(event) => void submit(event)}>
+        {!task && (
+          <Field htmlFor="checkin-goal" label="Maqsad">
+            <Select
+              id="checkin-goal"
+              onChange={(event) => setGoalId(event.target.value)}
+              value={goalId}
+            >
+              {goals.map((goal) => (
+                <option key={goal.id} value={goal.id}>
+                  {goal.title} · {goal.unit}
+                </option>
+              ))}
+            </Select>
+          </Field>
         )}
-        {mode === 'measurement' && status === 'done' && (
-          <label className="block text-sm font-medium text-slate-300">
-            Qayd etilgan qiymat ({unit})
-            <input className={inputClass} inputMode="decimal" onChange={(event) => setValue(event.target.value)} required type="number" value={value} />
-          </label>
-        )}
-        <label className="block text-sm font-medium text-slate-300">
-          Izoh (ixtiyoriy)
-          <textarea className={`${inputClass} min-h-20`} maxLength={300} onChange={(event) => setNote(event.target.value)} value={note} />
-        </label>
-        {error && <p className="text-sm text-rose-300" role="alert">{error}</p>}
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field htmlFor="checkin-status" label="Holat">
+            <Select
+              id="checkin-status"
+              onChange={(event) => setStatus(event.target.value as CheckInStatus)}
+              value={status}
+            >
+              {allowedStatuses.map((option) => (
+                <option key={option} value={option}>
+                  {statusLabel(option)}
+                </option>
+              ))}
+            </Select>
+          </Field>
+
+          {mode === 'cumulative' && status !== 'skipped' && (
+            <Field htmlFor="checkin-delta" label={`Qo‘shilgan qiymat (${unit ?? 'birlik'})`}>
+              <Input
+                id="checkin-delta"
+                inputMode="decimal"
+                min="0.01"
+                onChange={(event) => setValue(event.target.value)}
+                required
+                step="any"
+                type="number"
+                value={value}
+              />
+            </Field>
+          )}
+
+          {mode === 'measurement' && status === 'done' && (
+            <Field htmlFor="checkin-recorded" label={`Qayd etilgan qiymat (${unit ?? 'birlik'})`}>
+              <Input
+                id="checkin-recorded"
+                inputMode="decimal"
+                onChange={(event) => setValue(event.target.value)}
+                required
+                step="any"
+                type="number"
+                value={value}
+              />
+            </Field>
+          )}
+        </div>
+
+        <Field htmlFor="checkin-note" label="Izoh (ixtiyoriy)">
+          <Textarea
+            id="checkin-note"
+            maxLength={300}
+            onChange={(event) => setNote(event.target.value)}
+            placeholder="Bugungi natija haqida qisqa eslatma..."
+            value={note}
+          />
+        </Field>
+
+        {error && <StatusBanner tone="danger">{error}</StatusBanner>}
+
         <div className="flex flex-wrap gap-3">
-          <button className="min-h-11 rounded-xl bg-emerald-400 px-4 text-sm font-semibold text-slate-950 disabled:opacity-60" disabled={busy || !goals.length} type="submit">{busy ? 'Saqlanmoqda…' : 'Qaydni saqlash'}</button>
-          <button className="min-h-11 rounded-xl border border-slate-700 px-4 text-sm text-slate-200" disabled={busy} onClick={onCancel} type="button">Bekor qilish</button>
+          <Button disabled={!goals.length} loading={busy} type="submit" variant="primary">
+            {busy ? 'Saqlanmoqda…' : 'Qaydni saqlash'}
+          </Button>
+          <Button disabled={busy} onClick={onCancel} variant="secondary">
+            Bekor qilish
+          </Button>
         </div>
       </form>
-    </SurfaceCard>
+    </section>
   );
 }
 
@@ -134,6 +238,8 @@ export function TasksScreen({ mode }: { mode: ApiMode }) {
   const [formOpen, setFormOpen] = useState(false);
   const [initialStatus, setInitialStatus] = useState<CheckInStatus>('done');
   const [busy, setBusy] = useState(false);
+  const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
+
   const runMutation = useRef(createSubmissionGuard()).current;
   const mounted = useRef(true);
   const initialLoadStarted = useRef(false);
@@ -144,13 +250,18 @@ export function TasksScreen({ mode }: { mode: ApiMode }) {
     setLoading(true);
     setLoadError('');
     try {
-      const [taskResult, goalResult] = await Promise.all([api.getTodayTasks(), api.listGoals({ limit: 50 })]);
+      const [taskResult, goalResult] = await Promise.all([
+        api.getTodayTasks(),
+        api.listGoals({ limit: 50 }),
+      ]);
       if (mounted.current && refreshSequence.isCurrent(request)) {
         setTodayTasks(taskResult);
         setGoals(goalResult.items);
       }
     } catch (error) {
-      if (mounted.current && refreshSequence.isCurrent(request)) setLoadError(getErrorMessage(error));
+      if (mounted.current && refreshSequence.isCurrent(request)) {
+        setLoadError(getErrorMessage(error));
+      }
     } finally {
       if (mounted.current && refreshSequence.isCurrent(request)) setLoading(false);
     }
@@ -162,7 +273,9 @@ export function TasksScreen({ mode }: { mode: ApiMode }) {
       initialLoadStarted.current = true;
       void refresh();
     }
-    return () => { mounted.current = false; };
+    return () => {
+      mounted.current = false;
+    };
   }, []);
 
   function openCheckIn(task: TodayTaskItem | undefined, status: CheckInStatus) {
@@ -172,9 +285,10 @@ export function TasksScreen({ mode }: { mode: ApiMode }) {
     setSuccess('');
   }
 
-  async function submitCheckIn(goalId: string, input: CreateCheckInInput) {
+  async function submitCheckIn(goalId: string, input: CreateCheckInInput, taskIdForBusy?: string) {
     await runMutation(async () => {
       setBusy(true);
+      if (taskIdForBusy) setBusyTaskId(taskIdForBusy);
       setLoadError('');
       setSuccess('');
       try {
@@ -189,49 +303,329 @@ export function TasksScreen({ mode }: { mode: ApiMode }) {
         setLoadError(getErrorMessage(error));
       } finally {
         setBusy(false);
+        setBusyTaskId(null);
       }
     });
   }
 
+  async function quickComplete(task: TodayTaskItem) {
+    const built = buildTaskCheckInPayload({
+      task,
+      status: 'done',
+      occurredOn: todayTasks?.date ?? today(),
+    });
+    if (!built.ok) {
+      openCheckIn(task, 'done');
+      return;
+    }
+    await submitCheckIn(task.goal_id, built.data, task.id);
+  }
+
   const viewState = getTasksViewState(loading, loadError, todayTasks?.items.length ?? 0);
   const empty = viewState === 'empty';
-  return (
-    <>
-      <PageHeading eyebrow="Bugungi reja" title="Vazifalar" description="Bugungi qadamlaringizni bajaring va progressni qayd eting." />
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        {mode !== 'telegram' ? <DemoLabel>Demo rejimi — sintetik ma’lumot, qaydlar faqat xotirada</DemoLabel> : <span className="text-xs text-slate-500">Vaqt mintaqasi: {todayTasks?.timezone ?? '—'}</span>}
-        <button className="min-h-11 rounded-xl bg-emerald-400 px-4 text-sm font-semibold text-slate-950 hover:bg-emerald-300" disabled={!goals.length} onClick={() => openCheckIn(undefined, 'done')} type="button">+ Progress qaydi</button>
-      </div>
-      {success && <p className="mb-4 rounded-xl border border-emerald-900 bg-emerald-950/40 px-4 py-3 text-sm text-emerald-200" role="status">{success}</p>}
-      {loadError && <div className="mb-4 rounded-xl border border-rose-900 bg-rose-950/30 p-4" role="alert"><p className="text-sm text-rose-200">{loadError}</p><button className="mt-3 text-sm font-semibold text-rose-100 underline" onClick={() => void refresh()} type="button">Qayta yuklash</button></div>}
-      {formOpen && <CheckInForm busy={busy} goals={goals} initialStatus={initialStatus} occurredOn={todayTasks?.date ?? today()} onCancel={() => { setFormOpen(false); setFormTask(undefined); }} onSubmit={submitCheckIn} task={formTask} />}
+  const total = todayTasks?.summary.total ?? 0;
+  const completed = todayTasks?.summary.completed ?? 0;
+  const remainingCount = todayTasks?.summary.remaining ?? 0;
+  const completionPct = total > 0 ? clampProgress((completed / total) * 100) : 0;
 
-      {viewState === 'loading' ? <p className="py-10 text-center text-sm text-slate-400" role="status">Bugungi vazifalar yuklanmoqda…</p> : viewState === 'error' ? null : empty ? (
-        <SurfaceCard className="border-dashed py-10 text-center"><h2 className="text-lg font-semibold text-white">Bugun uchun vazifa yo‘q</h2><p className="mt-2 text-sm text-slate-400">Faol rejangizdagi bugungi vazifalar shu yerda ko‘rinadi.</p></SurfaceCard>
+  return (
+    <div className="space-y-5">
+      <section className="goaly-page-banner">
+        <div>
+          <p className="goaly-page-banner-eyebrow">Bugungi reja</p>
+          <h1>Vazifalar</h1>
+          <p>
+            {todayTasks?.date ? `${formatUzbekDate(todayTasks.date)} · ` : ''}
+            Bugungi qadamlaringizni bajaring va progressni qayd eting.
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {mode !== 'telegram' ? (
+              <DemoLabel>Demo rejimi — qaydlar jonli yangilanadi</DemoLabel>
+            ) : (
+              <Badge tone="neutral">Vaqt mintaqasi: {todayTasks?.timezone ?? '—'}</Badge>
+            )}
+          </div>
+        </div>
+
+        <Button
+          disabled={!goals.length}
+          onClick={() => openCheckIn(undefined, 'done')}
+          variant="primary"
+        >
+          <PlusIcon />
+          <span>Progress qaydi</span>
+        </Button>
+      </section>
+
+      {success && (
+        <StatusBanner tone="success">
+          <div className="flex items-center justify-between gap-3">
+            <span>{success}</span>
+            <button className="text-xs font-semibold underline" onClick={() => setSuccess('')} type="button">
+              Yopish
+            </button>
+          </div>
+        </StatusBanner>
+      )}
+
+      {loadError && (
+        <StatusBanner title="So‘rovda xatolik" tone="danger">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span>{loadError}</span>
+            <Button onClick={() => void refresh()} size="sm" variant="secondary">
+              Qayta yuklash
+            </Button>
+          </div>
+        </StatusBanner>
+      )}
+
+      {formOpen && (
+        <CheckInForm
+          busy={busy}
+          goals={goals}
+          initialStatus={initialStatus}
+          occurredOn={todayTasks?.date ?? today()}
+          onCancel={() => {
+            setFormOpen(false);
+            setFormTask(undefined);
+          }}
+          onSubmit={(goalId, input) => submitCheckIn(goalId, input, formTask?.id)}
+          task={formTask}
+        />
+      )}
+
+      {viewState === 'loading' ? (
+        <div aria-label="Bugungi vazifalar yuklanmoqda" className="space-y-3" role="status">
+          <div className="goaly-kpi-grid">
+            <Skeleton className="h-20" />
+            <Skeleton className="h-20" />
+            <Skeleton className="h-20" />
+          </div>
+          <Skeleton className="h-24" />
+          <Skeleton className="h-24" />
+        </div>
+      ) : viewState === 'error' ? null : empty ? (
+        <div className="goaly-card">
+          <EmptyState
+            action={
+              goals.length > 0 ? (
+                <Button onClick={() => openCheckIn(undefined, 'done')} size="sm" variant="primary">
+                  <PlusIcon />
+                  <span>Mustaqil qayd qo‘shish</span>
+                </Button>
+              ) : undefined
+            }
+            description="Faol rejangizdagi bugungi vazifalar shu yerda ko‘rinadi."
+            icon={<CheckListIcon />}
+            title="Bugun uchun vazifa yo‘q"
+          />
+        </div>
       ) : (
         <>
-          <div className="mb-4 grid gap-3 sm:grid-cols-3">
-            <SurfaceCard><p className="text-sm text-slate-400">Bugungi vazifalar</p><p className="mt-2 text-2xl font-semibold text-white">{todayTasks?.summary.total ?? 0}</p></SurfaceCard>
-            <SurfaceCard><p className="text-sm text-slate-400">Bajarilgan</p><p className="mt-2 text-2xl font-semibold text-emerald-300">{todayTasks?.summary.completed ?? 0}</p></SurfaceCard>
-            <SurfaceCard><p className="text-sm text-slate-400">Qolgan</p><p className="mt-2 text-2xl font-semibold text-white">{todayTasks?.summary.remaining ?? 0}</p></SurfaceCard>
+          <div className="goaly-kpi-grid">
+            <div className="goaly-kpi-card">
+              <span aria-hidden="true" className="goaly-stat-icon purple">
+                <TargetIcon className="size-5" />
+              </span>
+              <div>
+                <p className="goaly-kpi-label">Jami vazifalar</p>
+                <p className="goaly-kpi-value">{total}</p>
+              </div>
+            </div>
+
+            <div className="goaly-kpi-card">
+              <span aria-hidden="true" className="goaly-stat-icon cyan">
+                <CheckCircleIcon className="size-5" />
+              </span>
+              <div>
+                <p className="goaly-kpi-label">Bajarilgan</p>
+                <p className="goaly-kpi-value">{completed}</p>
+              </div>
+            </div>
+
+            <div className="goaly-kpi-card">
+              <span aria-hidden="true" className="goaly-stat-icon orange">
+                <FlameIcon className="size-5" />
+              </span>
+              <div>
+                <p className="goaly-kpi-label">Qolgan / Natija</p>
+                <p className="goaly-kpi-value">
+                  {remainingCount} · {completionPct}%
+                </p>
+              </div>
+            </div>
           </div>
-          <div className="space-y-3">
+
+          <div className="goaly-task-list">
             {todayTasks?.items.map((task) => {
               const taskState = getTodayTaskState(task);
-              return <SurfaceCard key={task.id}>
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0"><p className="text-xs text-emerald-300">{task.goal_title}</p><h2 className="mt-1 text-base font-semibold text-white">{task.title}</h2><p className="mt-2 text-xs text-slate-500">Reja sanasi: {todayTasks.date}{task.due_date ? ` · muddat: ${task.due_date}` : ''}</p></div>
-                  <span className={`rounded-full px-2.5 py-1 text-xs ${taskState === 'completed' ? 'bg-emerald-950 text-emerald-200' : taskState === 'skipped' ? 'bg-amber-950 text-amber-200' : 'bg-slate-800 text-slate-300'}`}>{taskState === 'completed' ? 'Bajarildi' : taskState === 'skipped' ? 'O‘tkazib yuborildi' : 'Kutilmoqda'}</span>
-                </div>
-                {task.progress_mode === 'cumulative' && task.target_amount !== null && <p className="mt-3 text-xs text-slate-400">Progress: {task.today_total_delta} / {task.target_amount} {task.unit}</p>}
-                {task.today_check_ins.length > 0 && <ul aria-label="Bugungi check-inlar" className="mt-3 space-y-1 border-t border-slate-800 pt-3">{task.today_check_ins.map((item) => <li className="text-xs text-slate-400" key={item.id}>{statusLabel(item.status)}{item.value_delta !== null ? ` · ${item.value_delta} ${task.unit ?? ''}` : ''}{item.note ? ` · ${item.note}` : ''}</li>)}</ul>}
-                <div className="mt-4 flex flex-wrap gap-2"><button className="min-h-10 rounded-lg border border-emerald-800 px-3 text-sm text-emerald-200 hover:border-emerald-400" onClick={() => openCheckIn(task, 'done')} type="button">Progress kiritish</button><button className="min-h-10 rounded-lg border border-slate-700 px-3 text-sm text-slate-300 hover:border-slate-500" onClick={() => openCheckIn(task, 'skipped')} type="button">O‘tkazib yuborish</button></div>
-              </SurfaceCard>;
+              const remaining = getRemainingTaskAmount(task);
+              const oneTapReady = canOneTapCompleteTask(task);
+              const isBusy = busyTaskId === task.id;
+              const cumulativePct =
+                task.progress_mode === 'cumulative' && task.target_amount !== null && task.target_amount > 0
+                  ? clampProgress((task.today_total_delta / task.target_amount) * 100)
+                  : null;
+
+              return (
+                <article
+                  className={`goaly-task ${taskState === 'completed' ? 'completed' : taskState === 'skipped' ? 'skipped' : ''}`}
+                  key={task.id}
+                >
+                  <button
+                    aria-label={`${task.title} vazifasini bajarish`}
+                    aria-pressed={taskState === 'completed'}
+                    className="goaly-task-check"
+                    disabled={isBusy || (taskState === 'completed' && task.progress_mode === 'habit')}
+                    onClick={() => {
+                      if (oneTapReady) void quickComplete(task);
+                      else openCheckIn(task, 'done');
+                    }}
+                    type="button"
+                  >
+                    {taskState === 'completed' ? (
+                      <CheckIcon className="size-4" />
+                    ) : taskState === 'skipped' ? (
+                      <span aria-hidden="true" className="h-0.5 w-3 rounded-full bg-current" />
+                    ) : null}
+                  </button>
+
+                  <div className="goaly-task-info">
+                    <strong>{task.title}</strong>
+                    <span>
+                      {task.goal_title} · {RECURRENCE_LABELS[task.recurrence_type]}
+                      {task.due_date ? ` · ${formatCompactDeadline(task.due_date)}` : ''}
+                    </span>
+                    {task.today_check_ins.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {task.today_check_ins.map((entry) => (
+                          <Badge
+                            key={entry.id}
+                            tone={
+                              entry.status === 'done'
+                                ? 'success'
+                                : entry.status === 'partial'
+                                  ? 'accent'
+                                  : 'warning'
+                            }
+                          >
+                            {statusLabel(entry.status)}
+                            {entry.value_delta !== null
+                              ? ` · +${formatMetricValue(entry.value_delta)} ${task.unit ?? ''}`
+                              : ''}
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="goaly-task-progress">
+                    {cumulativePct !== null && task.target_amount !== null ? (
+                      <>
+                        <div className="goaly-task-progress-label">
+                          <span>
+                            {formatMetricValue(task.today_total_delta)} /{' '}
+                            {formatMetricValue(task.target_amount)} {task.unit ?? ''}
+                          </span>
+                          <span>{cumulativePct}%</span>
+                        </div>
+                        <div
+                          aria-label={`${task.title} bugungi progressi`}
+                          aria-valuemax={100}
+                          aria-valuemin={0}
+                          aria-valuenow={cumulativePct}
+                          className="goaly-progress-track"
+                          role="progressbar"
+                        >
+                          <div
+                            className={`goaly-progress-fill ${taskState === 'completed' ? 'cyan' : 'orange'}`}
+                            style={cssVar('--progress', `${cumulativePct}%`)}
+                          />
+                        </div>
+                      </>
+                    ) : (
+                      <Badge
+                        tone={
+                          taskState === 'completed'
+                            ? 'success'
+                            : taskState === 'skipped'
+                              ? 'warning'
+                              : 'neutral'
+                        }
+                      >
+                        {taskState === 'completed'
+                          ? 'Bajarildi'
+                          : taskState === 'skipped'
+                            ? 'O‘tkazib yuborildi'
+                            : 'Kutilmoqda'}
+                      </Badge>
+                    )}
+                  </div>
+
+                  <div className="goaly-task-actions">
+                    {taskState !== 'completed' && oneTapReady && (
+                      <Button
+                        loading={isBusy}
+                        onClick={() => void quickComplete(task)}
+                        size="sm"
+                        variant="primary"
+                      >
+                        {task.progress_mode === 'cumulative' && remaining !== null
+                          ? `+${formatMetricValue(remaining)}${task.unit ? ` ${task.unit}` : ''}`
+                          : 'Bajarildi'}
+                      </Button>
+                    )}
+                    <Button
+                      disabled={isBusy}
+                      onClick={() => openCheckIn(task, 'done')}
+                      size="sm"
+                      variant="secondary"
+                    >
+                      Qayd
+                    </Button>
+                    {taskState === 'pending' && (
+                      <Button
+                        disabled={isBusy}
+                        onClick={() => openCheckIn(task, 'skipped')}
+                        size="sm"
+                        variant="ghost"
+                      >
+                        O‘tkazish
+                      </Button>
+                    )}
+                  </div>
+                </article>
+              );
             })}
           </div>
         </>
       )}
-      {recentCheckIns.length > 0 && <SurfaceCard className="mt-5"><h2 className="text-base font-semibold text-white">So‘nggi progress qaydlari</h2><ul className="mt-3 space-y-2">{recentCheckIns.slice(0, 5).map((item) => <li className="flex flex-wrap justify-between gap-2 border-t border-slate-800 pt-2 text-sm" key={item.id}><span className="text-slate-300">{item.task_title_snapshot ?? 'Maqsad progressi'} · {statusLabel(item.status)}</span><span className="text-slate-500">{item.occurred_on}{item.value_delta !== null ? ` · ${item.value_delta}` : item.recorded_value !== null ? ` · ${item.recorded_value}` : ''}</span></li>)}</ul></SurfaceCard>}
-    </>
+
+      {recentCheckIns.length > 0 && (
+        <section className="goaly-card">
+          <h2 className="goaly-card-title">So‘nggi progress qaydlari</h2>
+          <ul className="space-y-2">
+            {recentCheckIns.slice(0, 6).map((item) => (
+              <li
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--goaly-border)] bg-[var(--goaly-surface)] px-4 py-3 text-sm"
+                key={item.id}
+              >
+                <span className="font-medium text-[var(--goaly-text)]">
+                  {item.task_title_snapshot ?? 'Maqsad progressi'} · {statusLabel(item.status)}
+                </span>
+                <span className="text-xs tabular-nums text-[var(--goaly-muted)]">
+                  {item.occurred_on}
+                  {item.value_delta !== null
+                    ? ` · +${formatMetricValue(item.value_delta)}`
+                    : item.recorded_value !== null
+                      ? ` · ${formatMetricValue(item.recorded_value)}`
+                      : ''}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
   );
 }
