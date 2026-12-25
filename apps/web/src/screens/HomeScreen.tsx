@@ -1,11 +1,5 @@
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
-import type {
-  AiCoachResponse,
-  CheckInStatus,
-  GoalHorizon,
-  GoalSummary,
-  TodayTaskItem,
-} from '@goaly/shared';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import type { AiCoachResponse, GoalHorizon, GoalSummary } from '@goaly/shared';
 import { isDemoMode, type ApiMode } from '../api/client.js';
 import { getUserFacingErrorMessage } from '../api/errors.js';
 import { api } from '../api/index.js';
@@ -19,7 +13,6 @@ import { GoalVisualWidget } from '../components/GoalVisualWidget.js';
 import {
   ArrowRightIcon,
   CheckIcon,
-  CheckListIcon,
   PlusIcon,
   RefreshIcon,
   SparklesIcon,
@@ -27,34 +20,21 @@ import {
 } from '../components/icons.js';
 import { PlanCatalogSheet } from '../components/PlanCatalogSheet.js';
 import { useToast } from '../components/Toast.js';
-import {
-  Button,
-  clampProgress,
-  DemoLabel,
-  EmptyState,
-  Input,
-  Skeleton,
-  StatusBanner,
-} from '../components/ui.js';
+import { Button, DemoLabel, EmptyState, Skeleton, StatusBanner } from '../components/ui.js';
 import { hapticNotification, hapticSelection } from '../session/telegram-runtime.js';
 import { createRequestSequence, createSubmissionGuard } from './goals-model.js';
 import {
-  buildTaskCheckInPayload,
   buildWeeklyOverview,
-  canOneTapCompleteTask,
   computeDailyProgress,
   createIdempotencyKey,
   formatMetricValue,
   formatUzbekDate,
   getHomeViewState,
   getLocalIsoDate,
-  getRemainingTaskAmount,
   getTimeGreeting,
-  RECURRENCE_LABELS,
   selectActiveGoals,
   type HomeDashboardData,
 } from './home-model.js';
-import { getTodayTaskState } from './tasks-model.js';
 
 interface HomeScreenProps {
   firstName: string;
@@ -67,7 +47,7 @@ interface HomeScreenProps {
   onStreakLoaded?: (days: number) => void;
 }
 
-const MAX_VISIBLE_GOALS = 4;
+const MAX_VISIBLE_GOALS = 8;
 
 function getErrorMessage(error: unknown): string {
   return getUserFacingErrorMessage(error, 'Ma’lumotlarni yuklab bo‘lmadi. Qayta urinib ko‘ring.');
@@ -84,6 +64,14 @@ function cssVar(name: string, value: string | number): CSSProperties {
 function DashboardSkeleton() {
   return (
     <div aria-label="Bosh sahifa yuklanmoqda" className="goaly-dashboard-grid" role="status">
+      <div className="goaly-grid-span-full space-y-3">
+        <Skeleton className="h-9 w-full rounded-full" />
+        <div className="goaly-visual-grid">
+          <Skeleton className="h-40 w-full rounded-3xl" />
+          <Skeleton className="h-40 w-full rounded-3xl" />
+        </div>
+      </div>
+
       <div className="goaly-card">
         <Skeleton className="h-24 w-full rounded-3xl" />
         <div className="mt-5 grid grid-cols-7 gap-2">
@@ -93,270 +81,13 @@ function DashboardSkeleton() {
         </div>
       </div>
 
-      <div className="space-y-3">
-        <Skeleton className="h-6 w-44" />
-        <Skeleton className="h-20 w-full rounded-3xl" />
-        <Skeleton className="h-20 w-full rounded-3xl" />
-        <Skeleton className="h-20 w-full rounded-3xl" />
-      </div>
-
       <Skeleton className="h-44 w-full rounded-3xl" />
-      <Skeleton className="h-52 w-full rounded-3xl" />
     </div>
   );
 }
 
 /* -------------------------------------------------------------------------- */
-/* Playful Today Task Tile                                                    */
-/* -------------------------------------------------------------------------- */
-
-function TodayTaskTile({
-  task,
-  busy,
-  expanded,
-  onToggleExpand,
-  onQuickSubmit,
-  onCustomSubmit,
-}: {
-  task: TodayTaskItem;
-  busy: boolean;
-  expanded: boolean;
-  onToggleExpand: (taskId: string | null) => void;
-  onQuickSubmit: (task: TodayTaskItem, status: CheckInStatus) => Promise<void>;
-  onCustomSubmit: (
-    task: TodayTaskItem,
-    status: CheckInStatus,
-    rawValue: string,
-  ) => Promise<string | null>;
-}) {
-  const taskState = getTodayTaskState(task);
-  const remaining = getRemainingTaskAmount(task);
-  const oneTapReady = canOneTapCompleteTask(task);
-  const defaultDraftValue =
-    task.progress_mode === 'cumulative' && remaining && remaining > 0 ? String(remaining) : '';
-
-  const [draftValue, setDraftValue] = useState(defaultDraftValue);
-  const [draftStatus, setDraftStatus] = useState<'done' | 'partial'>('done');
-  const [fieldError, setFieldError] = useState('');
-
-  useEffect(() => {
-    if (expanded) {
-      setDraftValue(defaultDraftValue);
-      setDraftStatus('done');
-      setFieldError('');
-    }
-  }, [expanded, defaultDraftValue]);
-
-  const cumulativePercent =
-    task.progress_mode === 'cumulative' && task.target_amount !== null && task.target_amount > 0
-      ? clampProgress((task.today_total_delta / task.target_amount) * 100)
-      : null;
-
-  async function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setFieldError('');
-    const effectiveStatus: CheckInStatus =
-      task.progress_mode === 'measurement' ? 'done' : draftStatus;
-    const error = await onCustomSubmit(task, effectiveStatus, draftValue);
-    if (error) setFieldError(error);
-  }
-
-  function handlePrimaryTap() {
-    if (busy) return;
-    if (taskState === 'completed') {
-      if (task.progress_mode !== 'habit') onToggleExpand(expanded ? null : task.id);
-      return;
-    }
-    if (oneTapReady) {
-      void onQuickSubmit(task, 'done');
-    } else {
-      onToggleExpand(expanded ? null : task.id);
-    }
-  }
-
-  const subtitle =
-    taskState === 'completed'
-      ? cumulativePercent !== null && task.target_amount !== null
-        ? `Bajarildi · ${formatMetricValue(task.today_total_delta)} / ${formatMetricValue(task.target_amount)}${task.unit ? ` ${task.unit}` : ''}`
-        : 'Bajarildi'
-      : taskState === 'skipped'
-        ? 'Bugun o‘tkazib yuborildi'
-        : `${task.goal_title} · ${RECURRENCE_LABELS[task.recurrence_type]}${
-            task.progress_mode === 'cumulative' && task.target_amount !== null
-              ? ` · ${formatMetricValue(task.today_total_delta)}/${formatMetricValue(task.target_amount)}${task.unit ? ` ${task.unit}` : ''}`
-              : ''
-          }`;
-
-  return (
-    <article
-      className={`goaly-task ${taskState === 'completed' ? 'completed' : taskState === 'skipped' ? 'skipped' : ''}`}
-    >
-      <div className="goaly-task-main-row">
-        <div className="goaly-task-info">
-          <strong>{task.title}</strong>
-          <span>{subtitle}</span>
-        </div>
-
-        {taskState === 'completed' ? (
-          <button
-            aria-label={
-              task.progress_mode !== 'habit'
-                ? `${task.title} bajarilgan. Qo‘shimcha qiymat kiritish`
-                : `${task.title} bajarilgan`
-            }
-            className="goaly-task-done-circle"
-            disabled={busy || task.progress_mode === 'habit'}
-            onClick={handlePrimaryTap}
-            title={task.progress_mode !== 'habit' ? 'Qo‘shimcha qayd' : 'Bajarildi'}
-            type="button"
-          >
-            <CheckIcon className="size-5" />
-          </button>
-        ) : (
-          <button
-            className="goaly-task-pill-btn"
-            disabled={busy}
-            onClick={handlePrimaryTap}
-            type="button"
-          >
-            {busy
-              ? '...'
-              : oneTapReady
-                ? task.progress_mode === 'cumulative' && remaining !== null
-                  ? `+${formatMetricValue(remaining)}${task.unit ? ` ${task.unit}` : ''}`
-                  : 'Belgilash'
-                : task.progress_mode === 'measurement'
-                  ? 'O‘lchov'
-                  : 'Kiritish'}
-          </button>
-        )}
-      </div>
-
-      {taskState !== 'completed' && cumulativePercent !== null && cumulativePercent > 0 && (
-        <div
-          aria-label={`${task.title} bugungi progressi`}
-          aria-valuemax={100}
-          aria-valuemin={0}
-          aria-valuenow={cumulativePercent}
-          className="goaly-progress-track"
-          role="progressbar"
-        >
-          <div
-            className="goaly-progress-fill purple"
-            style={cssVar('--progress', `${cumulativePercent}%`)}
-          />
-        </div>
-      )}
-
-      {taskState === 'pending' && (
-        <div className="goaly-task-actions">
-          {task.progress_mode !== 'habit' && oneTapReady && (
-            <button
-              aria-expanded={expanded}
-              className="goaly-link"
-              disabled={busy}
-              onClick={() => onToggleExpand(expanded ? null : task.id)}
-              type="button"
-            >
-              {expanded ? 'Yopish' : 'Boshqa qiymat'}
-            </button>
-          )}
-          <button
-            className="goaly-link"
-            disabled={busy}
-            onClick={() => void onQuickSubmit(task, 'skipped')}
-            style={{ color: 'var(--goaly-muted)' }}
-            type="button"
-          >
-            O‘tkazish
-          </button>
-        </div>
-      )}
-
-      {expanded && task.progress_mode !== 'habit' && (
-        <form
-          className="goaly-task-inline-form"
-          onSubmit={(event) => void handleFormSubmit(event)}
-        >
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end">
-            <div className="min-w-0 flex-1">
-              <label
-                className="mb-1 block text-xs font-bold text-[var(--goaly-text-secondary)]"
-                htmlFor={`home-task-val-${task.id}`}
-              >
-                {task.progress_mode === 'measurement'
-                  ? `O‘lchov qiymati${task.unit ? ` (${task.unit})` : ''}`
-                  : `Qo‘shiladigan qiymat${task.unit ? ` (${task.unit})` : ''}`}
-              </label>
-              <Input
-                autoFocus
-                id={`home-task-val-${task.id}`}
-                inputMode="decimal"
-                invalid={Boolean(fieldError)}
-                min={task.progress_mode === 'cumulative' ? '0.01' : undefined}
-                onChange={(event) => setDraftValue(event.target.value)}
-                placeholder={
-                  task.progress_mode === 'measurement' ? 'Masalan: 72.5' : 'Masalan: 10'
-                }
-                required
-                step="any"
-                type="number"
-                value={draftValue}
-              />
-            </div>
-
-            {task.progress_mode === 'cumulative' && (
-              <div
-                aria-label="Qayd holati"
-                className="inline-flex h-11 shrink-0 items-center rounded-xl bg-[var(--goaly-bg-secondary)] p-1"
-                role="group"
-              >
-                {(['done', 'partial'] as const).map((option) => (
-                  <button
-                    aria-pressed={draftStatus === option}
-                    className={`h-full rounded-lg px-3 text-xs font-bold transition-colors ${
-                      draftStatus === option
-                        ? 'bg-[var(--goaly-violet-main)] text-white'
-                        : 'text-[var(--goaly-muted)]'
-                    }`}
-                    key={option}
-                    onClick={() => setDraftStatus(option)}
-                    type="button"
-                  >
-                    {option === 'done' ? 'To‘liq' : 'Qisman'}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {fieldError && (
-            <p className="mt-2 text-xs font-medium text-[var(--goaly-danger-text)]" role="alert">
-              {fieldError}
-            </p>
-          )}
-
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button disabled={busy} loading={busy} size="sm" type="submit" variant="primary">
-              {busy ? 'Saqlanmoqda…' : 'Saqlash'}
-            </Button>
-            <Button
-              disabled={busy}
-              onClick={() => onToggleExpand(null)}
-              size="sm"
-              variant="ghost"
-            >
-              Bekor qilish
-            </Button>
-          </div>
-        </form>
-      )}
-    </article>
-  );
-}
-
-/* -------------------------------------------------------------------------- */
-/* HomeScreen — Direction 2: Playful Habit Game                               */
+/* HomeScreen — Horizon Plans & Interactive Visual Widgets First              */
 /* -------------------------------------------------------------------------- */
 
 export function HomeScreen({
@@ -374,10 +105,7 @@ export function HomeScreen({
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
-  const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
   const [busyGoalId, setBusyGoalId] = useState<string | null>(null);
-  const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null);
   const [horizonFilter, setHorizonFilter] = useState<GoalHorizon | 'all'>('all');
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [coach, setCoach] = useState<AiCoachResponse | null>(null);
@@ -465,49 +193,6 @@ export function HomeScreen({
     }
   }
 
-  async function submitCheckIn(
-    task: TodayTaskItem,
-    status: CheckInStatus,
-    rawValue?: string,
-  ): Promise<string | null> {
-    const built = buildTaskCheckInPayload({
-      task,
-      status,
-      occurredOn: todayIsoDate,
-      rawValue,
-    });
-    if (!built.ok) return built.message;
-
-    let failureMessage: string | null = null;
-    await runMutation(async () => {
-      setBusyTaskId(task.id);
-      setError('');
-      setNotice('');
-      try {
-        await api.createCheckIn(task.goal_id, built.data);
-        if (!mounted.current) return;
-        setExpandedTaskId(null);
-        const msg =
-          status === 'skipped'
-            ? `“${task.title}” bugun uchun o‘tkazib yuborildi.`
-            : `“${task.title}” bajarildi!`;
-        setNotice(msg);
-        hapticNotification('success');
-        showToast(msg, status === 'skipped' ? 'info' : 'success');
-        await loadDashboard({ silent: true });
-      } catch (reason) {
-        const message = getErrorMessage(reason);
-        failureMessage = message;
-        hapticNotification('error');
-        showToast(message, 'error');
-        if (mounted.current) setError(message);
-      } finally {
-        if (mounted.current) setBusyTaskId(null);
-      }
-    });
-    return failureMessage;
-  }
-
   async function handleQuickGoalIncrement(goal: GoalSummary, delta: number, label?: string) {
     await runMutation(async () => {
       setBusyGoalId(goal.id);
@@ -559,15 +244,13 @@ export function HomeScreen({
       : `Zo‘r ketyapsan, ${displayName}!`;
 
   const defaultCoachSubtitle =
-    !daily || daily.total === 0
-      ? 'Yangi maqsad qo‘shing — birga kundalik odatlarni boshlaymiz.'
-      : daily.allDone
-        ? 'Bugungi barcha vazifalar bajarildi. Seriyangiz mustahkam!'
-        : `Yana ${daily.remaining} ta vazifa qoldi.`;
+    activeGoals.length === 0
+      ? '100 ta tayyor rejadan tanlang — birga boshlaymiz.'
+      : `${activeGoals.length} ta faol rejangiz bor. Bugun kichik qadam tashlang!`;
 
   return (
     <div>
-      {/* 1. Greeting & Tactile 3D CTA */}
+      {/* 1. Greeting & Tactile 3D CTAs */}
       <section aria-label="Salomlashish" className="goaly-playful-hero">
         <div className="goaly-playful-hero-top">
           <div>
@@ -626,21 +309,6 @@ export function HomeScreen({
         />
       )}
 
-      {notice && (
-        <StatusBanner className="mb-4" tone="success">
-          <div className="flex items-center justify-between gap-3">
-            <span>{notice}</span>
-            <button
-              className="shrink-0 text-xs font-bold underline underline-offset-2"
-              onClick={() => setNotice('')}
-              type="button"
-            >
-              Yopish
-            </button>
-          </div>
-        </StatusBanner>
-      )}
-
       {error && data && (
         <StatusBanner className="mb-4" title="Yangilashda xatolik" tone="danger">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -676,15 +344,102 @@ export function HomeScreen({
 
       {viewState === 'ready' && data && daily && weekly && (
         <div className="goaly-dashboard-grid">
-          {/* 2. Apricot Streak Hero Tile */}
+          {/* 2. TOP SECTION — Kunlik, Haftalik, Oylik, Yillik, Oliy Rejalar */}
+          <section aria-label="Faol rejalar" className="goaly-section goaly-grid-span-full">
+            <div className="goaly-section-heading">
+              <div className="flex items-center gap-2.5">
+                <h2>Rejalarim</h2>
+                <span className="goaly-count">{filteredActiveGoals.length} ta</span>
+              </div>
+              <button className="goaly-link" onClick={() => onNavigate('goals')} type="button">
+                <span>Barchasi</span>
+                <ArrowRightIcon />
+              </button>
+            </div>
+
+            <div aria-label="Reja darajasi bo‘yicha filtr" className="goaly-pills-bar mb-3" role="group">
+              <button
+                aria-pressed={horizonFilter === 'all'}
+                className={`goaly-pill-tab ${horizonFilter === 'all' ? 'active' : ''}`}
+                onClick={() => {
+                  hapticSelection();
+                  setHorizonFilter('all');
+                }}
+                type="button"
+              >
+                Barchasi
+              </button>
+              {GOAL_HORIZON_LIST.map((h) => (
+                <button
+                  aria-pressed={horizonFilter === h.id}
+                  className={`goaly-pill-tab ${horizonFilter === h.id ? 'active' : ''}`}
+                  key={h.id}
+                  onClick={() => {
+                    hapticSelection();
+                    setHorizonFilter(h.id);
+                  }}
+                  type="button"
+                >
+                  {h.shortLabel}
+                </button>
+              ))}
+            </div>
+
+            {filteredActiveGoals.length === 0 ? (
+              <div className="goaly-card">
+                <EmptyState
+                  action={
+                    <Button onClick={() => setCatalogOpen(true)} size="sm" variant="primary">
+                      + {PLAN_CATALOG.length} ta tayyor rejadan tanlash
+                    </Button>
+                  }
+                  compact
+                  description="Suv ichish, 5 vaqt namoz, kitob o‘qish, jamg‘arma yoki oliy orzularingizdan tanlang."
+                  icon={<TargetIcon className="size-5" />}
+                  title={
+                    horizonFilter === 'all'
+                      ? 'Faol rejalar hali yo‘q'
+                      : 'Bu darajada hali reja yo‘q'
+                  }
+                />
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="goaly-visual-grid">
+                  {visibleGoals.map((goal) => (
+                    <GoalVisualWidget
+                      busy={busyGoalId === goal.id}
+                      goal={goal}
+                      key={goal.id}
+                      onOpenGoal={(id) => (onOpenGoal ? onOpenGoal(id) : onNavigate('goals'))}
+                      onQuickIncrement={handleQuickGoalIncrement}
+                      todayDate={todayIsoDate}
+                    />
+                  ))}
+                </div>
+
+                {filteredActiveGoals.length > MAX_VISIBLE_GOALS && (
+                  <Button
+                    fullWidth
+                    onClick={() => onNavigate('goals')}
+                    size="sm"
+                    variant="secondary"
+                  >
+                    Yana {filteredActiveGoals.length - MAX_VISIBLE_GOALS} ta rejani ko‘rish
+                  </Button>
+                )}
+              </div>
+            )}
+          </section>
+
+          {/* 3. Apricot Streak Hero Tile */}
           <section aria-label="Seriya va haftalik kunlar" className="goaly-apricot-tile">
             <div className="goaly-streak-hero-top">
               <div>
                 <span className="goaly-streak-big-num">{data.stats.streak.current_days}</span>
                 <span className="goaly-streak-big-label">kun ketma-ket</span>
                 <p className="goaly-streak-submeta">
-                  Eng uzun: {data.stats.streak.longest_days} kun · Bugun {daily.completed}/
-                  {daily.total}
+                  Eng uzun: {data.stats.streak.longest_days} kun · Faol rejalar: {activeGoals.length}
                 </p>
               </div>
               <img
@@ -717,74 +472,6 @@ export function HomeScreen({
                 );
               })}
             </div>
-          </section>
-
-          {/* 3. Today's Tasks (Mint Done / White Open) */}
-          <section aria-label="Bugungi vazifalar" className="goaly-section">
-            <div className="goaly-section-heading">
-              <h2>Bugungi vazifalar</h2>
-              <span className="goaly-section-count-text">
-                {daily.completed}/{daily.total} bajarildi
-              </span>
-            </div>
-
-            {data.todayTasks.items.length === 0 ? (
-              <div className="goaly-card">
-                <EmptyState
-                  action={
-                    data.goals.length === 0 ? (
-                      <Button
-                        onClick={() =>
-                          onOpenAiGoal
-                            ? onOpenAiGoal()
-                            : onCreateGoal
-                              ? onCreateGoal()
-                              : onNavigate('goals')
-                        }
-                        size="sm"
-                        variant="primary"
-                      >
-                        AI bilan maqsad yaratish
-                      </Button>
-                    ) : (
-                      <Button onClick={() => onNavigate('tasks')} size="sm" variant="secondary">
-                        Vazifalar bo‘limiga o‘tish
-                      </Button>
-                    )
-                  }
-                  compact
-                  description={
-                    data.goals.length === 0
-                      ? 'Maqsad yarating — bugungi qadamlaringiz shu yerda ko‘rinadi.'
-                      : 'Bugun uchun rejalashtirilgan vazifa yo‘q. Istasangiz qo‘shimcha qayd kiriting.'
-                  }
-                  icon={<CheckListIcon />}
-                  title={
-                    data.goals.length === 0
-                      ? 'Bugun uchun vazifalar hali yo‘q'
-                      : 'Bugun bo‘sh kun'
-                  }
-                />
-              </div>
-            ) : (
-              <div className="goaly-task-list">
-                {data.todayTasks.items.map((task) => (
-                  <TodayTaskTile
-                    busy={busyTaskId === task.id}
-                    expanded={expandedTaskId === task.id}
-                    key={task.id}
-                    onCustomSubmit={(target, status, rawValue) =>
-                      submitCheckIn(target, status, rawValue)
-                    }
-                    onQuickSubmit={async (target, status) => {
-                      await submitCheckIn(target, status);
-                    }}
-                    onToggleExpand={setExpandedTaskId}
-                    task={task}
-                  />
-                ))}
-              </div>
-            )}
           </section>
 
           {/* 4. AI Coach Lilac Tile with 3D Clay Mountain Mascot */}
@@ -844,99 +531,7 @@ export function HomeScreen({
             </div>
           </section>
 
-          {/* 5. Active Goals Interactive Visual Widgets with 5 Horizons */}
-          <section aria-label="Faol maqsadlar" className="goaly-section goaly-grid-span-full">
-            <div className="goaly-section-heading">
-              <div className="flex items-center gap-2.5">
-                <h2>Faol rejalar</h2>
-                <span className="goaly-count">{filteredActiveGoals.length} ta</span>
-              </div>
-              <button className="goaly-link" onClick={() => onNavigate('goals')} type="button">
-                <span>Barchasi</span>
-                <ArrowRightIcon />
-              </button>
-            </div>
-
-            <div aria-label="Reja darajasi bo‘yicha filtr" className="goaly-pills-bar mb-3" role="group">
-              <button
-                aria-pressed={horizonFilter === 'all'}
-                className={`goaly-pill-tab ${horizonFilter === 'all' ? 'active' : ''}`}
-                onClick={() => {
-                  hapticSelection();
-                  setHorizonFilter('all');
-                }}
-                type="button"
-              >
-                Barchasi
-              </button>
-              {GOAL_HORIZON_LIST.map((h) => (
-                <button
-                  aria-pressed={horizonFilter === h.id}
-                  className={`goaly-pill-tab ${horizonFilter === h.id ? 'active' : ''}`}
-                  key={h.id}
-                  onClick={() => {
-                    hapticSelection();
-                    setHorizonFilter(h.id);
-                  }}
-                  type="button"
-                >
-                  {h.shortLabel}
-                </button>
-              ))}
-            </div>
-
-            {filteredActiveGoals.length === 0 ? (
-              <div className="goaly-card">
-                <EmptyState
-                  action={
-                    <Button
-                      onClick={() => setCatalogOpen(true)}
-                      size="sm"
-                      variant="primary"
-                    >
-                      + {PLAN_CATALOG.length} ta tayyor rejadan tanlash
-                    </Button>
-                  }
-                  compact
-                  description="Suv ichish, 5 vaqt namoz, kitob o‘qish, jamg‘arma yoki oliy orzularingizdan tanlang."
-                  icon={<TargetIcon className="size-5" />}
-                  title={
-                    horizonFilter === 'all'
-                      ? 'Faol rejalar hali yo‘q'
-                      : 'Bu darajada hali reja yo‘q'
-                  }
-                />
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <div className="goaly-visual-grid">
-                  {visibleGoals.map((goal) => (
-                    <GoalVisualWidget
-                      busy={busyGoalId === goal.id}
-                      goal={goal}
-                      key={goal.id}
-                      onOpenGoal={(id) => (onOpenGoal ? onOpenGoal(id) : onNavigate('goals'))}
-                      onQuickIncrement={handleQuickGoalIncrement}
-                      todayDate={todayIsoDate}
-                    />
-                  ))}
-                </div>
-
-                {filteredActiveGoals.length > MAX_VISIBLE_GOALS && (
-                  <Button
-                    fullWidth
-                    onClick={() => onNavigate('goals')}
-                    size="sm"
-                    variant="secondary"
-                  >
-                    Yana {filteredActiveGoals.length - MAX_VISIBLE_GOALS} ta rejani ko‘rish
-                  </Button>
-                )}
-              </div>
-            )}
-          </section>
-
-          {/* 6. Compact Weekly Activity Chart */}
+          {/* 5. Compact Weekly Activity Chart */}
           <section aria-label="Haftalik faollik" className="goaly-card goaly-grid-span-full">
             <div className="goaly-card-heading">
               <h2>Haftalik faollik</h2>
@@ -949,7 +544,7 @@ export function HomeScreen({
             {weekly.totalActions === 0 ? (
               <EmptyState
                 compact
-                description="So‘nggi 7 kunda qaydlar yo‘q. Bugun birinchi vazifani belgilang!"
+                description="So‘nggi 7 kunda qaydlar yo‘q. Yuqoridagi rejalardan birini belgilab boshlang!"
                 title="Haftalik grafik hali bo‘sh"
               />
             ) : (
