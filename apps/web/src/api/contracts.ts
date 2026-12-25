@@ -1,4 +1,8 @@
 import type {
+  AiCoachRequest,
+  AiCoachResponse,
+  AiGoalInterviewRequest,
+  AiGoalInterviewResponse,
   ListGoalsQuery,
   ListGoalsResponse,
   CreateGoalInput,
@@ -29,6 +33,8 @@ export const ENDPOINT_NAMES = {
   getTodayTasks: 'getTodayTasks',
   createCheckIn: 'createCheckIn',
   getStats: 'getStats',
+  aiGoalInterview: 'aiGoalInterview',
+  getAiCoach: 'getAiCoach',
 } as const;
 
 export interface GetProfileResponse {
@@ -46,6 +52,8 @@ export interface EndpointInputMap {
   getTodayTasks: TodayTasksQuery;
   createCheckIn: { goal_id: string } & CreateCheckInInput;
   getStats: StatsOverviewQuery;
+  aiGoalInterview: AiGoalInterviewRequest;
+  getAiCoach: AiCoachRequest;
 }
 
 export interface EndpointResultMap {
@@ -59,6 +67,8 @@ export interface EndpointResultMap {
   getTodayTasks: TodayTasksResponse;
   createCheckIn: CheckInMutationResponse;
   getStats: StatsOverviewResponse;
+  aiGoalInterview: AiGoalInterviewResponse;
+  getAiCoach: AiCoachResponse;
 }
 
 export type EndpointName = keyof EndpointInputMap;

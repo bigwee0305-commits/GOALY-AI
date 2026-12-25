@@ -450,10 +450,64 @@ export function createMockAdapter(options: MockAdapterOptions = {}): EndpointTra
           progress_percent: 0,
           pace_status: 'on_track',
           days_remaining: daysRemaining,
-          active_task_count: 0,
+          active_task_count: data.custom_plan?.tasks?.length ?? 0,
         };
         goals = [summary, ...goals];
-        return { goal, milestones: [], tasks: [], notices: [] } as unknown as EndpointResult<Name>;
+        const createdTasks = (data.custom_plan?.tasks ?? []).map((t, idx) => {
+          const taskId = `00000000-0000-4000-8000-${String(nextId++).padStart(12, '0')}`;
+          baseTasks.push({
+            id: taskId,
+            goal_id: goal.id,
+            goal_title: goal.title,
+            title: t.title,
+            recurrence_type: t.recurrence_type,
+            progress_mode: t.progress_mode,
+            target_amount: t.target_amount ?? null,
+            unit: t.unit ?? goal.unit,
+            due_date: t.due_date ?? null,
+            is_overdue: false,
+            today_check_ins: [],
+            today_total_delta: 0,
+          });
+          return {
+            id: taskId,
+            user_id: currentUser.id,
+            goal_id: goal.id,
+            milestone_id: null,
+            title: t.title,
+            recurrence_type: t.recurrence_type,
+            scheduled_weekdays: t.scheduled_weekdays ?? null,
+            weekly_target_count: t.weekly_target_count ?? null,
+            due_date: t.due_date ?? null,
+            target_amount: t.target_amount ?? null,
+            unit: t.unit ?? goal.unit,
+            progress_mode: t.progress_mode,
+            status: 'active' as const,
+            sort_order: idx,
+            deleted_at: null,
+            created_at: now,
+            updated_at: now,
+          };
+        });
+        const createdMilestones = (data.custom_plan?.milestones ?? []).map((m, idx) => ({
+          id: `00000000-0000-4000-8000-${String(nextId++).padStart(12, '0')}`,
+          user_id: currentUser.id,
+          goal_id: goal.id,
+          title: m.title,
+          sort_order: idx,
+          target_value: m.target_value ?? null,
+          target_date: m.target_date ?? null,
+          status: 'pending' as const,
+          completed_at: null,
+          created_at: now,
+          updated_at: now,
+        }));
+        return {
+          goal,
+          milestones: createdMilestones,
+          tasks: createdTasks,
+          notices: data.custom_plan?.notices ?? [],
+        } as unknown as EndpointResult<Name>;
       }
 
       if (name === 'getGoal') {
@@ -708,6 +762,91 @@ export function createMockAdapter(options: MockAdapterOptions = {}): EndpointTra
           updated_at: '2026-12-24T00:00:00.000Z',
         };
         return { user: currentUser } as EndpointResult<Name>;
+      }
+
+      if (name === 'aiGoalInterview') {
+        const req = input as EndpointInput<'aiGoalInterview'>;
+        const userMessages = req.messages.filter((m) => m.role === 'user');
+        const turn = userMessages.length;
+        if (turn <= 1) {
+          return {
+            status: 'asking',
+            assistant_message:
+              'Ajoyib tanlov! Aniq va realistik reja tuzishim uchun ayting: qancha muddat ichida va kuniga qancha vaqt ajrata olasiz?',
+            quick_replies: ['30 kun · kuniga 30 daqiqa', '60 kun · kuniga 1 soat', '90 kun · haftada 4 kun'],
+            turn,
+            max_turns: 4,
+            draft: null,
+            ai_powered: false,
+            model: null,
+          } as unknown as EndpointResult<Name>;
+        }
+        const firstText = userMessages[0]?.text.trim().slice(0, 80) || 'Shaxsiy maqsad';
+        const deadline = '2027-01-25';
+        const customPlan = {
+          milestones: [
+            { title: '1-bosqich: 50% natija', target_value: 15, target_date: '2027-01-10' },
+            { title: '2-bosqich: Yakuniy marra', target_value: 30, target_date: deadline },
+          ],
+          tasks: [
+            {
+              title: `${firstText} bo‘yicha kunlik mashg‘ulot`,
+              recurrence_type: 'daily' as const,
+              scheduled_weekdays: null,
+              weekly_target_count: null,
+              due_date: null,
+              target_amount: 1,
+              unit: 'dars',
+              progress_mode: 'cumulative' as const,
+            },
+          ],
+          notices: ['Demo rejimida namunaviy AI reja ko‘rsatilmoqda.'],
+        };
+        return {
+          status: 'ready',
+          assistant_message:
+            'Javoblaringiz asosida maqsad, bosqichlar va kunlik vazifalarni tayyorladim. Tekshirib saqlang!',
+          quick_replies: [],
+          turn,
+          max_turns: 4,
+          draft: {
+            goal: {
+              title: firstText,
+              description: 'AI suhbat asosida tayyorlangan shaxsiy reja.',
+              goal_type: 'language',
+              metric_mode: 'cumulative',
+              metric_direction: 'increase',
+              unit: 'dars',
+              start_value: 0,
+              target_value: 30,
+              start_date: todayDate,
+              deadline_date: deadline,
+              priority: 'high',
+              planning_mode: 'ai',
+              auto_plan: true,
+              custom_plan: customPlan,
+            },
+            ...customPlan,
+          },
+          ai_powered: false,
+          model: null,
+        } as unknown as EndpointResult<Name>;
+      }
+
+      if (name === 'getAiCoach') {
+        const activeCount = goals.filter((g) => g.status === 'active').length;
+        return {
+          headline: `${currentUser.first_name}, bugungi sur’atingiz ajoyib!`,
+          summary: `Sizda ${activeCount} ta faol maqsad bor. Eng muhim vazifadan boshlab, kunlik izchillikni davom ettiring.`,
+          action_items: [
+            'Bugungi qolgan eng oson vazifani 15 daqiqa ichida yakunlang.',
+            'Kechqurun progressni qayd etib seriyangizni saqlab qoling.',
+          ],
+          encouragement: 'Kichik izchil qadamlar katta natijalarni keltiradi!',
+          generated_at: new Date().toISOString(),
+          ai_powered: false,
+          model: null,
+        } as unknown as EndpointResult<Name>;
       }
 
       throw createEndpointClientError('unknown', `Unknown mock endpoint: ${String(name)}.`);

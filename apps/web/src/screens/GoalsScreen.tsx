@@ -17,7 +17,8 @@ import {
 import { isDemoMode, type ApiMode } from '../api/client.js';
 import { getUserFacingErrorMessage } from '../api/errors.js';
 import { api } from '../api/index.js';
-import { CheckCircleIcon, GoalCategoryIcon, PlusIcon, TargetIcon } from '../components/icons.js';
+import { AiGoalInterviewSheet } from '../components/AiGoalInterviewSheet.js';
+import { CheckCircleIcon, GoalCategoryIcon, PlusIcon, SparklesIcon, TargetIcon } from '../components/icons.js';
 import { useTelegramBackButton, useToast } from '../components/Toast.js';
 import {
   Badge,
@@ -45,7 +46,10 @@ import {
   RECURRENCE_LABELS,
 } from './home-model.js';
 
-export type GoalsInitialIntent = { kind: 'create' } | { kind: 'detail'; goalId: string };
+export type GoalsInitialIntent =
+  | { kind: 'create' }
+  | { kind: 'ai-create' }
+  | { kind: 'detail'; goalId: string };
 
 const PRIORITY_LABELS: Record<GoalPriority, string> = {
   low: 'Past',
@@ -69,8 +73,8 @@ const GOAL_TYPE_DEFAULTS: Record<
   running: { unit: 'km', metricMode: 'cumulative', direction: 'increase', start: 0, target: 50 },
   savings: { unit: 'mln so‘m', metricMode: 'cumulative', direction: 'increase', start: 0, target: 5 },
   weight: { unit: 'kg', metricMode: 'measurement', direction: 'decrease', start: 80, target: 74 },
-  business: { unit: 'kun', metricMode: 'habit', direction: 'increase', start: 0, target: 30 },
-  custom: { unit: 'birlik', metricMode: 'cumulative', direction: 'increase', start: 0, target: 20 },
+  business: { unit: 'vazifa', metricMode: 'cumulative', direction: 'increase', start: 0, target: 20 },
+  custom: { unit: 'kun', metricMode: 'habit', direction: 'increase', start: 0, target: 30 },
 };
 
 interface GoalTemplate {
@@ -145,7 +149,7 @@ const GOAL_TEMPLATES: GoalTemplate[] = [
     label: '30 kunlik odat',
     title: '30 kun izchil ishlash odati',
     description: 'Har kuni asosiy vazifani uzluksiz bajarish',
-    goalType: 'business',
+    goalType: 'custom',
     metricMode: 'habit',
     direction: 'increase',
     unit: 'kun',
@@ -895,6 +899,7 @@ export function GoalsScreen({
   const [success, setSuccess] = useState('');
   const [planNotices, setPlanNotices] = useState<string[]>([]);
   const [formMode, setFormMode] = useState<'create' | string | null>(null);
+  const [aiInterviewOpen, setAiInterviewOpen] = useState(false);
   const [detail, setDetail] = useState<GoalDetailResponse | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [confirmation, setConfirmation] = useState<GoalSummary | null>(null);
@@ -914,9 +919,9 @@ export function GoalsScreen({
   });
 
   useEffect(() => {
-    onOverlayChange?.(sheetOpen || Boolean(confirmation) || Boolean(formMode));
+    onOverlayChange?.(sheetOpen || Boolean(confirmation) || Boolean(formMode) || aiInterviewOpen);
     return () => onOverlayChange?.(false);
-  }, [sheetOpen, confirmation, formMode, onOverlayChange]);
+  }, [sheetOpen, confirmation, formMode, aiInterviewOpen, onOverlayChange]);
 
   async function loadGoals() {
     const request = goalsRequestSequence.next();
@@ -947,6 +952,10 @@ export function GoalsScreen({
     if (!initialIntent) return;
     if (initialIntent.kind === 'create') {
       setFormMode('create');
+      setSuccess('');
+      onIntentConsumed?.();
+    } else if (initialIntent.kind === 'ai-create') {
+      setAiInterviewOpen(true);
       setSuccess('');
       onIntentConsumed?.();
     } else if (initialIntent.kind === 'detail') {
@@ -1067,17 +1076,30 @@ export function GoalsScreen({
           )}
         </div>
 
-        <Button
-          onClick={() => {
-            hapticImpact('light');
-            setFormMode('create');
-            setSuccess('');
-          }}
-          variant="primary"
-        >
-          <PlusIcon />
-          <span>Yangi maqsad</span>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            onClick={() => {
+              hapticImpact('light');
+              setAiInterviewOpen(true);
+              setSuccess('');
+            }}
+            variant="primary"
+          >
+            <SparklesIcon />
+            <span>AI bilan yaratish</span>
+          </Button>
+          <Button
+            onClick={() => {
+              hapticImpact('light');
+              setFormMode('create');
+              setSuccess('');
+            }}
+            variant="secondary"
+          >
+            <PlusIcon />
+            <span>Qo‘lda</span>
+          </Button>
+        </div>
       </section>
 
       {!loading && goals.length > 0 && (
@@ -1286,6 +1308,19 @@ export function GoalsScreen({
             );
           })}
         </div>
+      )}
+
+      {aiInterviewOpen && (
+        <AiGoalInterviewSheet
+          onClose={() => setAiInterviewOpen(false)}
+          onSaved={async (created) => {
+            if (created.notices?.length) setPlanNotices(created.notices);
+            setSuccess(
+              `AI reja saqlandi: “${created.goal.title}” (${created.tasks.length} ta vazifa, ${created.milestones.length} ta bosqich).`,
+            );
+            await loadGoals();
+          }}
+        />
       )}
 
       {sheetOpen && (

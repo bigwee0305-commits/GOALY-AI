@@ -89,6 +89,18 @@ function routeForEndpoint<Name extends EndpointName>(
         method: 'GET',
         path: `/api/v1/stats/overview${toQueryString(input as Record<string, unknown>)}`,
       };
+    case 'aiGoalInterview':
+      return {
+        method: 'POST',
+        path: '/api/v1/ai/goal-interview',
+        body: input,
+      };
+    case 'getAiCoach':
+      return {
+        method: 'POST',
+        path: '/api/v1/ai/coach',
+        body: input,
+      };
   }
 }
 

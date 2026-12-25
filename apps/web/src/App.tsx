@@ -102,6 +102,12 @@ function AppWorkspace() {
     navigate('goals');
   }, []);
 
+  const handleOpenAiGoal = useCallback(() => {
+    hapticSelection();
+    setGoalsIntent({ kind: 'ai-create' });
+    navigate('goals');
+  }, []);
+
   const handleOpenGoalDetail = useCallback((goalId: string) => {
     hapticSelection();
     setGoalsIntent({ kind: 'detail', goalId });
@@ -132,6 +138,7 @@ function AppWorkspace() {
         mode={session.mode}
         onCreateGoal={handleOpenCreateGoal}
         onNavigate={handleNavigate}
+        onOpenAiGoal={handleOpenAiGoal}
         onOpenGoal={handleOpenGoalDetail}
         onStreakLoaded={setStreakDays}
         timezone={session.profile.timezone}

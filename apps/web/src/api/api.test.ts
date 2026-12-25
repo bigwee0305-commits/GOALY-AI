@@ -373,6 +373,10 @@ describe('Cloudflare Worker HTTP adapter', () => {
       idempotency_key: idempotencyKey,
     });
     await adapter.call('getStats', { range: '7d' });
+    await adapter.call('aiGoalInterview', {
+      messages: [{ role: 'user', text: '30 kunda kitob o‘qish' }],
+    });
+    await adapter.call('getAiCoach', { focus: 'daily' });
 
     expect(requests.map((r) => `${r.method} ${r.url.replace('https://goaly-api.example.workers.dev', '')}`)).toEqual([
       'POST /api/v1/auth/telegram',
@@ -386,6 +390,8 @@ describe('Cloudflare Worker HTTP adapter', () => {
       'GET /api/v1/tasks/today?date=2026-12-25',
       `POST /api/v1/goals/${goalId}/check-ins`,
       'GET /api/v1/stats/overview?range=7d',
+      'POST /api/v1/ai/goal-interview',
+      'POST /api/v1/ai/coach',
     ]);
 
     // goal_id should be extracted into path, not duplicated in PATCH/POST body

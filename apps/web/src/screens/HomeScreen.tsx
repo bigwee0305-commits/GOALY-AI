@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
-import type { CheckInStatus, TodayTaskItem } from '@goaly/shared';
+import type { AiCoachResponse, CheckInStatus, TodayTaskItem } from '@goaly/shared';
 import { isDemoMode, type ApiMode } from '../api/client.js';
 import { getUserFacingErrorMessage } from '../api/errors.js';
 import { api } from '../api/index.js';
@@ -14,6 +14,7 @@ import {
   GoalCategoryIcon,
   PlusIcon,
   RefreshIcon,
+  SparklesIcon,
   TargetIcon,
 } from '../components/icons.js';
 import { useToast } from '../components/Toast.js';
@@ -59,6 +60,7 @@ interface HomeScreenProps {
   mode: ApiMode;
   onNavigate: (screen: AppScreen) => void;
   onCreateGoal?: () => void;
+  onOpenAiGoal?: () => void;
   onOpenGoal?: (goalId: string) => void;
   onStreakLoaded?: (days: number) => void;
 }
@@ -417,6 +419,7 @@ export function HomeScreen({
   mode,
   onNavigate,
   onCreateGoal,
+  onOpenAiGoal,
   onOpenGoal,
   onStreakLoaded,
 }: HomeScreenProps) {
@@ -428,6 +431,9 @@ export function HomeScreen({
   const [notice, setNotice] = useState('');
   const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
   const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null);
+  const [coach, setCoach] = useState<AiCoachResponse | null>(null);
+  const [coachLoading, setCoachLoading] = useState(false);
+  const [coachError, setCoachError] = useState('');
 
   const mounted = useRef(true);
   const initialLoadStarted = useRef(false);
@@ -487,6 +493,28 @@ export function HomeScreen({
   const greeting = getTimeGreeting(effectiveTimezone);
   const displayName = firstName.trim() || 'foydalanuvchi';
   const formattedDate = formatUzbekDate(todayIsoDate);
+
+  async function loadCoachAdvice() {
+    if (coachLoading) return;
+    setCoachLoading(true);
+    setCoachError('');
+    try {
+      const advice = await api.getAiCoach({ focus: 'daily' });
+      if (mounted.current) {
+        setCoach(advice);
+        hapticNotification('success');
+      }
+    } catch (reason) {
+      const msg = getErrorMessage(reason);
+      if (mounted.current) {
+        setCoachError(msg);
+        hapticNotification('error');
+        showToast(msg, 'error');
+      }
+    } finally {
+      if (mounted.current) setCoachLoading(false);
+    }
+  }
 
   async function submitCheckIn(
     task: TodayTaskItem,
@@ -571,11 +599,11 @@ export function HomeScreen({
         <div className="goaly-greeting-actions">
           <button
             className="goaly-greeting-cta"
-            onClick={() => (onCreateGoal ? onCreateGoal() : onNavigate('goals'))}
+            onClick={() => (onOpenAiGoal ? onOpenAiGoal() : onCreateGoal ? onCreateGoal() : onNavigate('goals'))}
             type="button"
           >
-            <PlusIcon />
-            <span>Maqsad</span>
+            <SparklesIcon />
+            <span>AI bilan maqsad</span>
           </button>
           <button
             aria-label="Bosh sahifa ma’lumotlarini yangilash"
@@ -891,6 +919,89 @@ export function HomeScreen({
                     </div>
                   );
                 })}
+              </div>
+            )}
+          </section>
+
+          {/* 6.5 AI Coach Card */}
+          <section aria-label="AI Murabbiy" className="goaly-card goaly-coach-card goaly-section">
+            <div className="goaly-card-heading mb-3">
+              <div className="flex items-center gap-2.5">
+                <span aria-hidden="true" className="goaly-stat-icon purple">
+                  <SparklesIcon className="size-5" />
+                </span>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2>AI Murabbiy</h2>
+                    <Badge tone={coach?.ai_powered === false ? 'neutral' : 'accent'}>
+                      {coach?.ai_powered === false ? 'Tezkor tahlil' : 'Gemini AI'}
+                    </Badge>
+                  </div>
+                  <p className="mt-0.5 text-xs text-[var(--goaly-muted)]">
+                    Real maqsadlaringiz, bugungi vazifalar va seriyangiz asosida shaxsiy tavsiya
+                  </p>
+                </div>
+              </div>
+              <Button
+                loading={coachLoading}
+                onClick={() => void loadCoachAdvice()}
+                size="sm"
+                variant={coach ? 'secondary' : 'primary'}
+              >
+                <SparklesIcon />
+                <span>{coachLoading ? 'Tahlil…' : coach ? 'Yangilash' : 'Tahlil olish'}</span>
+              </Button>
+            </div>
+
+            {coachError && <StatusBanner tone="danger">{coachError}</StatusBanner>}
+
+            {coachLoading && !coach ? (
+              <div className="space-y-2.5" role="status">
+                <Skeleton className="h-5 w-2/3" />
+                <Skeleton className="h-12 w-full" />
+              </div>
+            ) : coach ? (
+              <div className="space-y-3">
+                <div>
+                  <h3 className="text-base font-extrabold text-[var(--goaly-text)]">
+                    {coach.headline}
+                  </h3>
+                  <p className="mt-1 text-sm leading-relaxed text-[var(--goaly-text-secondary)]">
+                    {coach.summary}
+                  </p>
+                </div>
+
+                <ol className="space-y-2">
+                  {coach.action_items.map((item, idx) => (
+                    <li
+                      className="flex items-start gap-2.5 rounded-xl border border-[var(--goaly-border)] bg-[var(--goaly-surface)] px-3.5 py-2.5 text-sm text-[var(--goaly-text)]"
+                      key={idx}
+                    >
+                      <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-[var(--goaly-accent-soft)] text-xs font-extrabold text-[var(--goaly-accent-text)]">
+                        {idx + 1}
+                      </span>
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ol>
+
+                <p className="text-xs font-semibold text-[var(--goaly-orange)]">
+                  💬 {coach.encouragement}
+                </p>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--goaly-border)] bg-[var(--goaly-surface)] px-4 py-3 text-sm text-[var(--goaly-text-secondary)]">
+                <span>
+                  “Tahlil olish” tugmasini bosing — Gemini AI bugun qaysi qadamdan boshlash eng foydali ekanini ko‘rsatadi.
+                </span>
+                <button
+                  className="goaly-chip-btn"
+                  onClick={() => (onOpenAiGoal ? onOpenAiGoal() : onNavigate('goals'))}
+                  type="button"
+                >
+                  <PlusIcon />
+                  <span>AI suhbat bilan maqsad</span>
+                </button>
               </div>
             )}
           </section>

@@ -235,7 +235,7 @@ export function GoalCategoryIcon({ type, size = 'sm' }: { type: GoalType; size?:
           <path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3 12h18" stroke="currentColor" strokeWidth="1.8" />
         </svg>
       );
-    case 'custom':
+      case 'custom':
       return (
         <svg aria-hidden="true" className={cls} fill="none" viewBox="0 0 24 24">
           <path
@@ -248,4 +248,23 @@ export function GoalCategoryIcon({ type, size = 'sm' }: { type: GoalType; size?:
         </svg>
       );
   }
+}
+
+export function SparklesIcon({ className = 'size-4' }: { className?: string }) {
+  return (
+    <svg aria-hidden="true" className={className} fill="none" viewBox="0 0 24 24">
+      <path
+        d="M12 3l1.7 4.8L18.5 9.5l-4.8 1.7L12 16l-1.7-4.8L5.5 9.5l4.8-1.7L12 3Z"
+        stroke="currentColor"
+        strokeLinejoin="round"
+        strokeWidth="1.8"
+      />
+      <path
+        d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z"
+        stroke="currentColor"
+        strokeLinejoin="round"
+        strokeWidth="1.6"
+      />
+    </svg>
+  );
 }

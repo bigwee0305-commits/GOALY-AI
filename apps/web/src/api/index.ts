@@ -34,4 +34,8 @@ export const api = {
     call(ENDPOINT_NAMES.createCheckIn, { goal_id: goalId, ...input }),
   getStats: (input: EndpointInput<'getStats'> = { range: '30d' }) =>
     call(ENDPOINT_NAMES.getStats, input),
+  aiGoalInterview: (input: EndpointInput<'aiGoalInterview'>) =>
+    call(ENDPOINT_NAMES.aiGoalInterview, input),
+  getAiCoach: (input: EndpointInput<'getAiCoach'> = { focus: 'daily' }) =>
+    call(ENDPOINT_NAMES.getAiCoach, input),
 };
