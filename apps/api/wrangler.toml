@@ -3,8 +3,9 @@ main = "src/index.ts"
 compatibility_date = "2026-12-25"
 
 [vars]
-APP_ENV = "development"
+APP_ENV = "production"
 MINI_APP_URL = "https://goaly-ai.pages.dev"
+CORS_ORIGIN = "https://goaly-ai.pages.dev"
 
 [observability]
 enabled = true
@@ -17,11 +18,10 @@ head_sampling_rate = 1
 enabled = true
 head_sampling_rate = 0.05
 
-# Local-only D1 binding. Replace database_id after running `wrangler d1 create goaly-ai`.
 [[d1_databases]]
 binding = "DB"
-database_name = "goaly-ai-local"
-database_id = "00000000-0000-0000-0000-000000000001"
+database_name = "goaly-ai"
+database_id = "7a030721-a667-46f0-b319-744c9ae88f1d"
 migrations_dir = "migrations/d1"
 
 # Cloudflare Worker Secrets (set via `wrangler secret put`):
