@@ -93,6 +93,12 @@ export interface GoalSummary extends Goal {
   pace_status: PaceStatus;
   days_remaining: number;
   active_task_count: number;
+  today_date?: string;
+  today_value?: number;
+  today_target?: number | null;
+  today_progress_percent?: number;
+  today_completed?: boolean;
+  today_check_in_notes?: string[];
 }
 
 export interface ListGoalsResponse {

@@ -28,6 +28,7 @@ import { resolvePlanningEngine } from '../domain/planner.js';
 import { resolveGeminiClient } from './ai.js';
 import {
   computeGoalMetrics,
+  computeGoalTodayProgress,
   deriveCurrentValue,
   toPublicCheckIn,
   toPublicGoal,
@@ -59,20 +60,35 @@ goalRoutes.get('/goals', async (c) => {
   const db = getD1Database(c.env);
   const asOfDate = getLocalDate(new Date(), user.timezone);
 
-  const [{ items, next_cursor }, activeTaskCounts] = await Promise.all([
+  const [{ items, next_cursor }, activeTaskCounts, todayCheckInRows] = await Promise.all([
     createGoalRepository(db).listForUser(user.id, parsed.data),
     createTaskRepository(db).countActiveByGoalForUser(user.id),
+    createCheckInRepository(db).listActiveByUserDate(user.id, asOfDate),
   ]);
+
+  const todayCheckInsByGoal = new Map<string, ReturnType<typeof toPublicCheckIn>[]>();
+  for (const row of todayCheckInRows) {
+    const ci = toPublicCheckIn(row);
+    const list = todayCheckInsByGoal.get(ci.goal_id) ?? [];
+    list.push(ci);
+    todayCheckInsByGoal.set(ci.goal_id, list);
+  }
 
   const summaries: GoalSummary[] = items.map((row) => {
     const goal = toPublicGoal(row);
     const metrics = computeGoalMetrics({ goal, asOfDate });
+    const todayProgress = computeGoalTodayProgress(
+      goal,
+      todayCheckInsByGoal.get(goal.id) ?? [],
+      asOfDate,
+    );
     return {
       ...goal,
       progress_percent: metrics.progress_percent,
       pace_status: metrics.pace_status,
       days_remaining: metrics.days_remaining,
       active_task_count: activeTaskCounts.get(goal.id) ?? 0,
+      ...todayProgress,
     };
   });
 

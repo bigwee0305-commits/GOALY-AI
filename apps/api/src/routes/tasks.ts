@@ -39,12 +39,18 @@ export async function buildTodayTasksResponse(
   ]);
 
   const byTask = new Map<string, CheckIn[]>();
+  const byGoalDirect = new Map<string, CheckIn[]>();
   for (const row of checkInRows) {
     const checkIn = toPublicCheckIn(row);
-    if (!checkIn.task_id) continue;
-    const list = byTask.get(checkIn.task_id) ?? [];
-    list.push(checkIn);
-    byTask.set(checkIn.task_id, list);
+    if (checkIn.task_id) {
+      const list = byTask.get(checkIn.task_id) ?? [];
+      list.push(checkIn);
+      byTask.set(checkIn.task_id, list);
+    } else {
+      const list = byGoalDirect.get(checkIn.goal_id) ?? [];
+      list.push(checkIn);
+      byGoalDirect.set(checkIn.goal_id, list);
+    }
   }
 
   const items: TodayTaskItem[] = [];
@@ -66,7 +72,10 @@ export async function buildTodayTasksResponse(
     if (!scheduled) continue;
 
     const id = String(row.id);
-    const todayCheckIns = byTask.get(id) ?? [];
+    const goalId = String(row.goal_id);
+    const taskSpecific = byTask.get(id) ?? [];
+    const todayCheckIns =
+      taskSpecific.length > 0 ? taskSpecific : (byGoalDirect.get(goalId) ?? []);
     const totalDelta =
       Math.round(todayCheckIns.reduce((sum, item) => sum + Number(item.value_delta ?? 0), 0) * 100) /
       100;

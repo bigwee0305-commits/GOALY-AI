@@ -431,6 +431,7 @@ export function validatePlanningConfig(input, fieldPrefix = 'planning_config') {
     'template_id',
     'visual_theme',
     'quick_step',
+    'daily_target',
     'prayer_city',
   ];
   checkAllowedKeys(input, allowed, issues, fieldPrefix);
@@ -647,6 +648,12 @@ export function validatePlanningConfig(input, fieldPrefix = 'planning_config') {
     const res = validateDecimalNumber(input.quick_step, `${fieldPrefix}.quick_step`, { positive: true });
     if (!res.ok) issues.push(...res.issues);
     else data.quick_step = res.data;
+  }
+
+  if (input.daily_target !== undefined) {
+    const res = validateDecimalNumber(input.daily_target, `${fieldPrefix}.daily_target`, { positive: true });
+    if (!res.ok) issues.push(...res.issues);
+    else data.daily_target = res.data;
   }
 
   if (input.prayer_city !== undefined) {

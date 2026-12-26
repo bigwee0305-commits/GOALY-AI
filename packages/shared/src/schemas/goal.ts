@@ -77,6 +77,7 @@ export const planningConfigSchema = z
     template_id: z.string().trim().min(1).max(64).optional(),
     visual_theme: goalVisualThemeSchema.optional(),
     quick_step: positiveDecimalSchema.optional(),
+    daily_target: positiveDecimalSchema.optional(),
     prayer_city: z.string().trim().min(1).max(64).optional(),
   })
   .strict()

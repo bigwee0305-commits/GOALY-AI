@@ -385,6 +385,57 @@ const SHOWCASE_INITIAL_CHECK_INS: CheckIn[] = [
     created_at: '2026-12-25T04:15:00.000Z',
     updated_at: '2026-12-25T04:15:00.000Z',
   },
+  {
+    id: '00000000-0000-4000-8000-000000000904',
+    user_id: SYNTHETIC_USER.id,
+    goal_id: '00000000-0000-4000-8000-000000000106',
+    task_id: null,
+    task_title_snapshot: null,
+    entry_type: 'cumulative',
+    occurred_on: SHOWCASE_DATE,
+    status: 'done',
+    value_delta: 1250,
+    recorded_value: null,
+    note: null,
+    idempotency_key: '00000000-0000-4000-8000-000000000954',
+    voided_at: null,
+    created_at: '2026-12-25T06:00:00.000Z',
+    updated_at: '2026-12-25T06:00:00.000Z',
+  },
+  {
+    id: '00000000-0000-4000-8000-000000000905',
+    user_id: SYNTHETIC_USER.id,
+    goal_id: '00000000-0000-4000-8000-000000000107',
+    task_id: null,
+    task_title_snapshot: null,
+    entry_type: 'cumulative',
+    occurred_on: SHOWCASE_DATE,
+    status: 'done',
+    value_delta: 1,
+    recorded_value: null,
+    note: 'Bomdod namozi',
+    idempotency_key: '00000000-0000-4000-8000-000000000955',
+    voided_at: null,
+    created_at: '2026-12-25T01:30:00.000Z',
+    updated_at: '2026-12-25T01:30:00.000Z',
+  },
+  {
+    id: '00000000-0000-4000-8000-000000000906',
+    user_id: SYNTHETIC_USER.id,
+    goal_id: '00000000-0000-4000-8000-000000000107',
+    task_id: null,
+    task_title_snapshot: null,
+    entry_type: 'cumulative',
+    occurred_on: SHOWCASE_DATE,
+    status: 'done',
+    value_delta: 1,
+    recorded_value: null,
+    note: 'Peshin namozi',
+    idempotency_key: '00000000-0000-4000-8000-000000000956',
+    voided_at: null,
+    created_at: '2026-12-25T08:00:00.000Z',
+    updated_at: '2026-12-25T08:00:00.000Z',
+  },
 ];
 
 const SYNTHETIC_MILESTONE: Milestone = {
@@ -528,6 +579,48 @@ export function createMockAdapter(options: MockAdapterOptions = {}): EndpointTra
     };
   }
 
+  function enrichGoalWithToday(goal: GoalSummary): GoalSummary {
+    const isDaily = goal.planning_config?.horizon === 'daily';
+    const dayChecks = todayCheckIns.filter(
+      (ci) =>
+        ci.goal_id === goal.id &&
+        ci.occurred_on === todayDate &&
+        ci.voided_at === null &&
+        (ci.status === 'done' || ci.status === 'partial'),
+    );
+    const todayValue =
+      goal.metric_mode === 'habit'
+        ? dayChecks.length > 0
+          ? 1
+          : 0
+        : Math.round(dayChecks.reduce((sum, ci) => sum + Number(ci.value_delta ?? 0), 0) * 100) /
+          100;
+    const todayTarget = isDaily
+      ? (goal.planning_config?.daily_target ??
+        (goal.metric_mode === 'habit'
+          ? 1
+          : goal.planning_config?.template_id === 'namaz-5'
+            ? 5
+            : goal.target_value))
+      : null;
+    const todayPct =
+      todayTarget !== null && todayTarget > 0
+        ? Math.min(100, Math.round((todayValue / todayTarget) * 10000) / 100)
+        : 0;
+    const todayNotes = dayChecks
+      .map((ci) => ci.note?.trim() ?? '')
+      .filter((note) => note.length > 0);
+    return {
+      ...goal,
+      today_date: todayDate,
+      today_value: todayValue,
+      today_target: todayTarget,
+      today_progress_percent: todayPct,
+      today_completed: todayTarget !== null && todayTarget > 0 ? todayValue >= todayTarget : todayValue > 0,
+      today_check_in_notes: todayNotes,
+    };
+  }
+
   return {
     async call<Name extends EndpointName>(
       name: Name,
@@ -545,7 +638,7 @@ export function createMockAdapter(options: MockAdapterOptions = {}): EndpointTra
         const query = input as EndpointInput<'listGoals'>;
         const filtered = query.status ? goals.filter((goal) => goal.status === query.status) : goals;
         return {
-          items: filtered.slice(0, Number(query.limit ?? 20)),
+          items: filtered.slice(0, Number(query.limit ?? 20)).map(enrichGoalWithToday),
           next_cursor: null,
         } as unknown as EndpointResult<Name>;
       }

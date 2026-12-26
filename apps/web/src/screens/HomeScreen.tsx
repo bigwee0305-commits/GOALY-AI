@@ -167,6 +167,29 @@ export function HomeScreen({
   const effectiveTimezone =
     data?.todayTasks.timezone ?? data?.stats.timezone ?? timezone ?? 'Asia/Tashkent';
   const todayIsoDate = data?.todayTasks.date ?? getLocalIsoDate(effectiveTimezone);
+  const lastDateRef = useRef(todayIsoDate);
+  lastDateRef.current = todayIsoDate;
+
+  useEffect(() => {
+    function checkDayRollover() {
+      const currentLocalDate = getLocalIsoDate(effectiveTimezone);
+      if (currentLocalDate !== lastDateRef.current) {
+        lastDateRef.current = currentLocalDate;
+        void loadDashboard({ silent: true });
+      }
+    }
+    function handleVisibility() {
+      if (document.visibilityState === 'visible') {
+        checkDayRollover();
+      }
+    }
+    document.addEventListener('visibilitychange', handleVisibility);
+    const interval = window.setInterval(checkDayRollover, 60_000);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.clearInterval(interval);
+    };
+  }, [effectiveTimezone]);
   const greeting = getTimeGreeting(effectiveTimezone);
   const displayName = firstName.trim() || 'do‘stim';
   const formattedDate = formatUzbekDate(todayIsoDate);
@@ -306,6 +329,7 @@ export function HomeScreen({
           onCreated={async () => {
             await loadDashboard({ silent: true });
           }}
+          timezone={effectiveTimezone}
         />
       )}
 
@@ -413,6 +437,7 @@ export function HomeScreen({
                       key={goal.id}
                       onOpenGoal={(id) => (onOpenGoal ? onOpenGoal(id) : onNavigate('goals'))}
                       onQuickIncrement={handleQuickGoalIncrement}
+                      timezone={effectiveTimezone}
                       todayDate={todayIsoDate}
                     />
                   ))}

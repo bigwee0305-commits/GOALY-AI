@@ -163,6 +163,7 @@ function AppWorkspace() {
         mode={session.mode}
         onIntentConsumed={() => setGoalsIntent(null)}
         onOverlayChange={setSubOverlayActive}
+        timezone={session.profile.timezone}
       />
     ),
     diary: (

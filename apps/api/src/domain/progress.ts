@@ -218,6 +218,108 @@ export function isGoalTargetReached(goal: Goal, currentValue = goal.current_valu
   return false;
 }
 
+const MULTI_DAY_DAILY_TEMPLATE_IDS = new Set([
+  'namaz-5',
+  'quran-pages',
+  'istigfor-100',
+  'fruits-daily',
+  'pushups-50',
+  'pullups-20',
+  'book-20p',
+  'audiobook-30',
+  'english-20-words',
+  'arabic-daily',
+  'save-daily-50k',
+  'code-1h',
+  'deep-work-2h',
+  'pomodoro-4',
+]);
+
+export function resolveGoalDailyTarget(goal: Goal): number | null {
+  const explicit = goal.planning_config?.daily_target;
+  if (typeof explicit === 'number' && Number.isFinite(explicit) && explicit > 0) {
+    return round2(explicit);
+  }
+  if (goal.planning_config?.horizon !== 'daily') {
+    return null;
+  }
+  if (goal.metric_mode === 'habit') {
+    return 1;
+  }
+  if (goal.metric_mode === 'cumulative') {
+    const templateId = goal.planning_config?.template_id;
+    if (templateId && MULTI_DAY_DAILY_TEMPLATE_IDS.has(templateId)) {
+      const spanDays = Math.max(1, diffDays(goal.start_date, goal.deadline_date));
+      if (spanDays >= 7 && goal.target_value >= spanDays) {
+        return round2(goal.target_value / spanDays);
+      }
+      return round2(goal.target_value);
+    }
+    const span = Math.abs(goal.target_value - goal.start_value);
+    return round2(span > 0 ? span : goal.target_value);
+  }
+  return round2(goal.target_value);
+}
+
+export interface GoalTodayProgress {
+  today_date: string;
+  today_value: number;
+  today_target: number | null;
+  today_progress_percent: number;
+  today_completed: boolean;
+  today_check_in_notes: string[];
+}
+
+export function computeGoalTodayProgress(
+  goal: Goal,
+  checkIns: readonly CheckIn[],
+  asOfDate: string,
+): GoalTodayProgress {
+  const todayActive = checkIns.filter(
+    (item) =>
+      item.voided_at === null &&
+      item.occurred_on === asOfDate &&
+      (item.status === 'done' || item.status === 'partial'),
+  );
+
+  let todayValue = 0;
+  if (goal.metric_mode === 'cumulative') {
+    todayValue = round2(
+      todayActive.reduce((sum, item) => sum + Number(item.value_delta ?? 0), 0),
+    );
+  } else if (goal.metric_mode === 'habit') {
+    todayValue = todayActive.length > 0 ? 1 : 0;
+  } else if (goal.metric_mode === 'measurement') {
+    const latest = todayActive
+      .filter((item) => item.status === 'done' && item.recorded_value !== null)
+      .sort((a, b) => {
+        if (a.created_at !== b.created_at) return a.created_at > b.created_at ? -1 : 1;
+        return a.id > b.id ? -1 : a.id < b.id ? 1 : 0;
+      })[0];
+    todayValue = latest?.recorded_value != null ? round2(latest.recorded_value) : 0;
+  }
+
+  const todayTarget = resolveGoalDailyTarget(goal);
+  const todayProgressPercent =
+    todayTarget !== null && todayTarget > 0
+      ? round2(clamp((todayValue / todayTarget) * 100, 0, 100))
+      : 0;
+  const todayCompleted =
+    todayTarget !== null && todayTarget > 0 ? todayValue >= todayTarget : todayValue > 0;
+  const todayCheckInNotes = todayActive
+    .map((item) => item.note?.trim() ?? '')
+    .filter((note) => note.length > 0);
+
+  return {
+    today_date: asOfDate,
+    today_value: todayValue,
+    today_target: todayTarget,
+    today_progress_percent: todayProgressPercent,
+    today_completed: todayCompleted,
+    today_check_in_notes: todayCheckInNotes,
+  };
+}
+
 export function computeGoalMetrics(params: {
   goal: Goal;
   checkIns?: readonly CheckIn[];

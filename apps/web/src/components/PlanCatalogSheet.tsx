@@ -18,6 +18,8 @@ import {
   type PlanTemplate,
 } from '../catalog/plan-catalog.js';
 import { PRAYER_CITIES } from '../catalog/prayer-times.js';
+import { shiftIsoDate } from '../screens/diary-model.js';
+import { getLocalIsoDate } from '../screens/home-model.js';
 import { hapticImpact, hapticNotification, hapticSelection } from '../session/telegram-runtime.js';
 import { VisualThemeMiniIcon } from './GoalVisualWidget.js';
 import { useTelegramBackButton, useToast } from './Toast.js';
@@ -25,22 +27,16 @@ import { Button, Field, Input, Select, StatusBanner } from './ui.js';
 
 interface PlanCatalogSheetProps {
   initialHorizon?: GoalHorizon | 'all';
+  timezone?: string;
   onClose: () => void;
   onCreated: (created: CreateGoalResponse) => Promise<void> | void;
 }
 
-function addDaysIso(days: number): string {
-  const date = new Date();
-  date.setDate(date.getDate() + days);
-  return date.toISOString().slice(0, 10);
-}
-
-function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
-}
+const PER_DAY_TARGET_TEMPLATE_IDS = new Set(['water-2l', 'water-3l', 'steps-10k']);
 
 export function PlanCatalogSheet({
   initialHorizon = 'all',
+  timezone = 'Asia/Tashkent',
   onClose,
   onCreated,
 }: PlanCatalogSheetProps) {
@@ -119,14 +115,30 @@ export function PlanCatalogSheet({
     setError('');
 
     const targetNum = Number(customTarget);
+    const effectiveTarget = Number.isFinite(targetNum) ? targetNum : selected.targetValue;
     const horizonMeta = GOAL_HORIZON_LIST.find((h) => h.id === customHorizon);
+    const localStart = getLocalIsoDate(timezone);
+    const spanDays = selected.defaultDays || horizonMeta?.defaultDays || 30;
     const dateRange =
       customHorizon === 'monthly'
         ? computeDateRangeForMonths(selectedMonths)
         : {
-            startDate: todayIso(),
-            deadlineDate: addDaysIso(selected.defaultDays || horizonMeta?.defaultDays || 30),
+            startDate: localStart,
+            deadlineDate: shiftIsoDate(localStart, spanDays),
           };
+
+    let dailyTarget: number | undefined;
+    if (customHorizon === 'daily') {
+      if (selected.metricMode === 'habit') {
+        dailyTarget = 1;
+      } else if (PER_DAY_TARGET_TEMPLATE_IDS.has(selected.id)) {
+        dailyTarget = effectiveTarget;
+      } else if (spanDays >= 7 && effectiveTarget >= spanDays) {
+        dailyTarget = Math.round((effectiveTarget / spanDays) * 100) / 100;
+      } else {
+        dailyTarget = effectiveTarget;
+      }
+    }
 
     const payload: CreateGoalInput = {
       title: customTitle.trim() || selected.title,
@@ -136,7 +148,7 @@ export function PlanCatalogSheet({
       metric_direction: selected.direction,
       unit: selected.unit,
       start_value: selected.startValue,
-      target_value: Number.isFinite(targetNum) ? targetNum : selected.targetValue,
+      target_value: effectiveTarget,
       start_date: dateRange.startDate,
       deadline_date: dateRange.deadlineDate,
       priority: selected.priority,
@@ -148,6 +160,7 @@ export function PlanCatalogSheet({
         template_id: selected.id,
         visual_theme: selected.visualTheme,
         quick_step: selected.quickStep,
+        ...(dailyTarget !== undefined ? { daily_target: dailyTarget } : {}),
         ...(selected.visualTheme === 'prayer' ? { prayer_city: prayerCity } : {}),
       },
     };

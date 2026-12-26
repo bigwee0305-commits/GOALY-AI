@@ -45,12 +45,14 @@ import {
   type BadgeTone,
 } from '../components/ui.js';
 import { hapticImpact, hapticNotification, hapticSelection } from '../session/telegram-runtime.js';
+import { shiftIsoDate } from './diary-model.js';
 import { createRequestSequence, createSubmissionGuard, isGoalListEmpty } from './goals-model.js';
 import {
   createIdempotencyKey,
   formatCompactDeadline,
   formatDaysRemaining,
   formatMetricValue,
+  getLocalIsoDate,
   GOAL_TYPE_ACCENTS,
   GOAL_TYPE_LABELS,
   PACE_STATUS_LABELS,
@@ -182,18 +184,16 @@ function errorMessage(error: unknown) {
   return getUserFacingErrorMessage(error, 'So‘rov bajarilmadi. Qayta urinib ko‘ring.');
 }
 
-function today() {
-  return new Date().toISOString().slice(0, 10);
+function localToday(timezone = 'Asia/Tashkent') {
+  return getLocalIsoDate(timezone);
 }
 
-function daysFromToday(days: number) {
-  const date = new Date();
-  date.setDate(date.getDate() + days);
-  return date.toISOString().slice(0, 10);
+function daysFromToday(days: number, timezone = 'Asia/Tashkent') {
+  return shiftIsoDate(localToday(timezone), days);
 }
 
-function nextMonth() {
-  return daysFromToday(30);
+function nextMonth(timezone = 'Asia/Tashkent') {
+  return daysFromToday(30, timezone);
 }
 
 function paceTone(status: PaceStatus): BadgeTone {
@@ -216,8 +216,9 @@ function computePlanPreview(params: {
   targetValue: number;
   deadlineDate: string;
   unit: string;
+  timezone?: string;
 }): string | null {
-  const startMs = Date.parse(`${today()}T00:00:00.000Z`);
+  const startMs = Date.parse(`${localToday(params.timezone)}T00:00:00.000Z`);
   const endMs = Date.parse(`${params.deadlineDate}T00:00:00.000Z`);
   if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < startMs) return null;
   const days = Math.max(1, Math.round((endMs - startMs) / 86_400_000) + 1);
@@ -236,11 +237,13 @@ function computePlanPreview(params: {
 
 function GoalForm({
   initial,
+  timezone = 'Asia/Tashkent',
   onSubmit,
   onCancel,
   busy,
 }: {
   initial?: GoalSummary;
+  timezone?: string;
   onSubmit: (values: CreateGoalInput | UpdateGoalRequest) => Promise<void>;
   onCancel: () => void;
   busy: boolean;
@@ -260,7 +263,7 @@ function GoalForm({
   const [selectedMonths, setSelectedMonths] = useState<number[]>(
     initial?.planning_config?.selected_months ?? [new Date().getMonth() + 1],
   );
-  const [deadline, setDeadline] = useState(initial?.deadline_date ?? nextMonth());
+  const [deadline, setDeadline] = useState(initial?.deadline_date ?? nextMonth(timezone));
   const [status, setStatus] = useState<GoalStatus>(initial?.status ?? 'active');
   const [autoPlan, setAutoPlan] = useState(true);
   const [activeTemplateId, setActiveTemplateId] = useState<string | null>(null);
@@ -305,7 +308,7 @@ function GoalForm({
     setUnit(template.unit);
     setStartValue(String(template.start));
     setTarget(String(template.target));
-    setDeadline(daysFromToday(template.days));
+    setDeadline(daysFromToday(template.days, timezone));
     setAutoPlan(true);
     setFieldError('');
   }
@@ -318,6 +321,7 @@ function GoalForm({
         targetValue: Number(target),
         deadlineDate: deadline,
         unit: unit.trim() || 'birlik',
+        timezone,
       })
     : null;
 
@@ -354,7 +358,7 @@ function GoalForm({
       unit: unit.trim() || 'birlik',
       start_value: effectiveStart,
       target_value: Number(target),
-      start_date: monthRange?.startDate ?? today(),
+      start_date: monthRange?.startDate ?? localToday(timezone),
       deadline_date: deadline,
       priority,
       planning_mode: 'rule-based',
@@ -362,6 +366,9 @@ function GoalForm({
       planning_config: {
         horizon,
         ...(horizon === 'monthly' ? { selected_months: selectedMonths } : {}),
+        ...(horizon === 'daily'
+          ? { daily_target: metricMode === 'habit' ? 1 : Number(target) }
+          : {}),
       },
     });
     if (!parsed.success) {
@@ -413,7 +420,7 @@ function GoalForm({
                       const range = computeDateRangeForMonths(selectedMonths);
                       setDeadline(range.deadlineDate);
                     } else {
-                      setDeadline(daysFromToday(h.defaultDays));
+                      setDeadline(daysFromToday(h.defaultDays, timezone));
                     }
                   }}
                   type="button"
@@ -595,7 +602,7 @@ function GoalForm({
         <Field htmlFor="goal-deadline" label="Tugash sanasi">
           <Input
             id="goal-deadline"
-            min={initial ? undefined : today()}
+            min={initial ? undefined : localToday(timezone)}
             onChange={(event) => setDeadline(event.target.value)}
             required
             type="date"
@@ -971,17 +978,20 @@ function GoalDetailSheet({
 
 export function GoalsScreen({
   mode,
+  timezone = 'Asia/Tashkent',
   initialIntent,
   onIntentConsumed,
   onOverlayChange,
 }: {
   mode: ApiMode;
+  timezone?: string;
   initialIntent?: GoalsInitialIntent | null;
   onIntentConsumed?: () => void;
   onOverlayChange?: (active: boolean) => void;
 }) {
   const { showToast } = useToast();
   const [goals, setGoals] = useState<GoalSummary[]>([]);
+  const [todayIsoDate, setTodayIsoDate] = useState(() => localToday(timezone));
   const [filter, setFilter] = useState<FilterTab>('all');
   const [horizonFilter, setHorizonFilter] = useState<GoalHorizon | 'all'>('all');
   const [catalogOpen, setCatalogOpen] = useState(false);
@@ -1023,7 +1033,10 @@ export function GoalsScreen({
     setLoadError('');
     try {
       const result = await api.listGoals({ limit: 50 });
-      if (mounted.current && goalsRequestSequence.isCurrent(request)) setGoals(result.items);
+      if (mounted.current && goalsRequestSequence.isCurrent(request)) {
+        setGoals(result.items);
+        setTodayIsoDate(result.items[0]?.today_date ?? localToday(timezone));
+      }
     } catch (error) {
       if (mounted.current && goalsRequestSequence.isCurrent(request)) setLoadError(errorMessage(error));
     } finally {
@@ -1037,10 +1050,26 @@ export function GoalsScreen({
       initialLoadStarted.current = true;
       void loadGoals();
     }
+    function checkDayRollover() {
+      const currentLocalDate = localToday(timezone);
+      if (currentLocalDate !== todayIsoDate) {
+        setTodayIsoDate(currentLocalDate);
+        void loadGoals();
+      }
+    }
+    function handleVisibility() {
+      if (document.visibilityState === 'visible') {
+        checkDayRollover();
+      }
+    }
+    document.addEventListener('visibilitychange', handleVisibility);
+    const interval = window.setInterval(checkDayRollover, 60_000);
     return () => {
       mounted.current = false;
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.clearInterval(interval);
     };
-  }, []);
+  }, [timezone, todayIsoDate]);
 
   useEffect(() => {
     if (!initialIntent) return;
@@ -1174,7 +1203,7 @@ export function GoalsScreen({
               ? Math.max(0, goal.current_value + delta)
               : null,
           note: label ?? null,
-          occurred_on: today(),
+          occurred_on: localToday(timezone),
           idempotency_key: createIdempotencyKey(),
         });
         const msg = label
@@ -1344,6 +1373,7 @@ export function GoalsScreen({
             busy={busy}
             initial={formMode === 'create' ? undefined : goals.find((goal) => goal.id === formMode)}
             onCancel={() => setFormMode(null)}
+            timezone={timezone}
             onSubmit={(values) =>
               formMode === 'create'
                 ? mutate<CreateGoalResponse>(
@@ -1410,7 +1440,8 @@ export function GoalsScreen({
                 goal={goal}
                 onOpenGoal={(id) => void openDetail(id)}
                 onQuickIncrement={handleQuickGoalIncrement}
-                todayDate={today()}
+                timezone={timezone}
+                todayDate={todayIsoDate}
               />
               <div className="flex flex-wrap gap-2 px-1">
                 <Button onClick={() => void openDetail(goal.id)} size="sm" variant="secondary">
@@ -1436,6 +1467,7 @@ export function GoalsScreen({
             setSuccess(`Yangi reja qo‘shildi: “${created.goal.title}”.`);
             await loadGoals();
           }}
+          timezone={timezone}
         />
       )}
 

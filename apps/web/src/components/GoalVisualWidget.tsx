@@ -10,7 +10,7 @@ import {
   computeDailyPrayerSchedule,
   type PrayerKey,
 } from '../catalog/prayer-times.js';
-import { formatCompactDeadline, formatMetricValue } from '../screens/home-model.js';
+import { formatCompactDeadline, formatMetricValue, getLocalIsoDate } from '../screens/home-model.js';
 import { hapticImpact } from '../session/telegram-runtime.js';
 import { clampProgress } from './ui.js';
 
@@ -139,8 +139,22 @@ export function VisualThemeMiniIcon({
 }
 
 /* -------------------------------------------------------------------------- */
-/* Local Prayer Slot Storage (tracks which of the 5 prayers checked today)    */
+/* Prayer Slot Resolution (synced from backend today_check_in_notes)          */
 /* -------------------------------------------------------------------------- */
+
+function extractCheckedPrayersFromNotes(notes: readonly string[] | undefined): PrayerKey[] {
+  if (!notes || notes.length === 0) return [];
+  const found = new Set<PrayerKey>();
+  for (const raw of notes) {
+    const lower = raw.toLowerCase();
+    if (lower.includes('bomdod') || lower.includes('fajr')) found.add('bomdod');
+    if (lower.includes('peshin') || lower.includes('dhuhr')) found.add('peshin');
+    if (lower.includes('asr')) found.add('asr');
+    if (lower.includes('shom') || lower.includes('maghrib')) found.add('shom');
+    if (lower.includes('xufton') || lower.includes('isha')) found.add('xufton');
+  }
+  return [...found];
+}
 
 function getTodayPrayerStorageKey(goalId: string, dateStr: string): string {
   return `goaly:prayers:${goalId}:${dateStr}`;
@@ -173,6 +187,7 @@ export interface GoalVisualWidgetProps {
   goal: GoalSummary;
   busy?: boolean;
   todayDate?: string;
+  timezone?: string;
   onQuickIncrement?: (goal: GoalSummary, delta: number, label?: string) => Promise<void> | void;
   onOpenGoal?: (goalId: string) => void;
 }
@@ -181,15 +196,31 @@ export function GoalVisualWidget({
   goal,
   busy = false,
   todayDate,
+  timezone = 'Asia/Tashkent',
   onQuickIncrement,
   onOpenGoal,
 }: GoalVisualWidgetProps) {
   const theme = inferGoalVisualTheme(goal);
   const horizon = inferGoalHorizon(goal);
+  const isDaily = horizon === 'daily';
   const monthsLabel = formatSelectedMonths(goal.planning_config?.selected_months);
-  const pct = clampProgress(goal.progress_percent);
+
+  const displayValue = isDaily ? (goal.today_value ?? 0) : goal.current_value;
+  const displayTarget = isDaily ? (goal.today_target ?? goal.target_value) : goal.target_value;
+  const pct = clampProgress(
+    isDaily
+      ? (goal.today_progress_percent ??
+          (displayTarget > 0 ? Math.round((displayValue / displayTarget) * 100) : 0))
+      : goal.progress_percent,
+  );
+  const todayCompleted = isDaily
+    ? (goal.today_completed ?? (displayTarget > 0 ? displayValue >= displayTarget : displayValue > 0))
+    : pct >= 100;
+  const showCumulativeTotal =
+    isDaily && goal.target_value > displayTarget && goal.metric_mode !== 'measurement';
+
   const quickStep = goal.planning_config?.quick_step ?? (theme === 'water' ? 250 : 1);
-  const effectiveToday = todayDate ?? new Date().toISOString().slice(0, 10);
+  const effectiveToday = goal.today_date ?? todayDate ?? getLocalIsoDate(timezone);
 
   // Live clock tick for prayer countdown
   const [nowTick, setNowTick] = useState(() => Date.now());
@@ -199,15 +230,32 @@ export function GoalVisualWidget({
     return () => window.clearInterval(timer);
   }, [theme]);
 
-  const [checkedPrayers, setCheckedPrayers] = useState<PrayerKey[]>(() =>
-    theme === 'prayer' ? readCheckedPrayers(goal.id, effectiveToday) : [],
+  const hasServerNotes = Array.isArray(goal.today_check_in_notes);
+  const serverPrayerKeys = useMemo(
+    () => extractCheckedPrayersFromNotes(goal.today_check_in_notes),
+    [goal.today_check_in_notes],
   );
 
+  const [optimisticPrayers, setOptimisticPrayers] = useState<PrayerKey[]>(() =>
+    theme === 'prayer' && !hasServerNotes ? readCheckedPrayers(goal.id, effectiveToday) : [],
+  );
+
+  // Clear local optimistic state whenever the date changes or server data refreshes
   useEffect(() => {
-    if (theme === 'prayer') {
-      setCheckedPrayers(readCheckedPrayers(goal.id, effectiveToday));
+    if (theme !== 'prayer') return;
+    if (hasServerNotes) {
+      setOptimisticPrayers([]);
+      writeCheckedPrayers(goal.id, effectiveToday, serverPrayerKeys);
+    } else {
+      setOptimisticPrayers(readCheckedPrayers(goal.id, effectiveToday));
     }
-  }, [theme, goal.id, effectiveToday]);
+  }, [theme, goal.id, effectiveToday, hasServerNotes, serverPrayerKeys]);
+
+  const checkedPrayers = useMemo(() => {
+    if (!hasServerNotes) return optimisticPrayers;
+    const merged = new Set<PrayerKey>([...serverPrayerKeys, ...optimisticPrayers]);
+    return [...merged];
+  }, [hasServerNotes, serverPrayerKeys, optimisticPrayers]);
 
   const prayerSchedule = useMemo(
     () =>
@@ -223,8 +271,8 @@ export function GoalVisualWidget({
   async function handlePrayerTap(key: PrayerKey, label: string) {
     if (busy || checkedPrayers.includes(key)) return;
     hapticImpact('light');
-    const next = [...checkedPrayers, key];
-    setCheckedPrayers(next);
+    const next = [...new Set<PrayerKey>([...checkedPrayers, key])];
+    setOptimisticPrayers(next);
     writeCheckedPrayers(goal.id, effectiveToday, next);
     if (onQuickIncrement) {
       await onQuickIncrement(goal, 1, `${label} namozi`);
@@ -239,6 +287,35 @@ export function GoalVisualWidget({
 
   const horizonPill = `${GOAL_HORIZON_LABELS[horizon]}${monthsLabel ? ` · ${monthsLabel}` : ''}`;
 
+  function renderProgressSubtitle(includeDeadline = false) {
+    if (isDaily) {
+      if (goal.metric_mode === 'habit') {
+        return (
+          <>
+            {todayCompleted ? 'Bugun bajarildi ✓' : 'Bugun: 0 / 1'}
+            {showCumulativeTotal
+              ? ` · Jami: ${formatMetricValue(goal.current_value)} / ${formatMetricValue(goal.target_value)} ${goal.unit}`
+              : ''}
+          </>
+        );
+      }
+      return (
+        <>
+          Bugun: {formatMetricValue(displayValue)} / {formatMetricValue(displayTarget)} {goal.unit}
+          {showCumulativeTotal
+            ? ` · Jami: ${formatMetricValue(goal.current_value)} / ${formatMetricValue(goal.target_value)}`
+            : ''}
+        </>
+      );
+    }
+    return (
+      <>
+        {formatMetricValue(goal.current_value)} / {formatMetricValue(goal.target_value)} {goal.unit}
+        {includeDeadline ? ` · ${formatCompactDeadline(goal.deadline_date)}` : ''}
+      </>
+    );
+  }
+
   /* ---- 1. WATER BOTTLE TRACKER (SUV ICHISH) ---- */
   if (theme === 'water') {
     // Bottle interior: y=18..88 (height 70). Fill rises from y=88 upward!
@@ -252,7 +329,9 @@ export function GoalVisualWidget({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="goaly-visual-pill water">{horizonPill}</span>
-            <span className="goaly-visual-pct">{pct}%</span>
+            <span className="goaly-visual-pct">
+              {pct}%{isDaily && todayCompleted ? ' ✓' : ''}
+            </span>
           </div>
 
           <button
@@ -261,30 +340,40 @@ export function GoalVisualWidget({
             type="button"
           >
             <h3 className="goaly-visual-title">{goal.title}</h3>
-            <p className="goaly-visual-sub">
-              {formatMetricValue(goal.current_value)} / {formatMetricValue(goal.target_value)}{' '}
-              {goal.unit}
-            </p>
+            <p className="goaly-visual-sub">{renderProgressSubtitle(false)}</p>
           </button>
 
           {onQuickIncrement && (
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <button
-                className="goaly-visual-action-btn water"
-                disabled={busy}
-                onClick={() => void handleStepTap(stepA)}
-                type="button"
-              >
-                {busy ? '...' : `+${formatMetricValue(stepA)} ${goal.unit}`}
-              </button>
-              <button
-                className="goaly-visual-action-btn water-soft"
-                disabled={busy}
-                onClick={() => void handleStepTap(stepB)}
-                type="button"
-              >
-                +{formatMetricValue(stepB)} {goal.unit}
-              </button>
+              {goal.metric_mode === 'habit' ? (
+                <button
+                  className="goaly-visual-action-btn water"
+                  disabled={busy || (isDaily && todayCompleted)}
+                  onClick={() => void handleStepTap(1)}
+                  type="button"
+                >
+                  {busy ? '...' : isDaily && todayCompleted ? 'Bajarildi ✓' : 'Bugun ✓'}
+                </button>
+              ) : (
+                <>
+                  <button
+                    className="goaly-visual-action-btn water"
+                    disabled={busy}
+                    onClick={() => void handleStepTap(stepA)}
+                    type="button"
+                  >
+                    {busy ? '...' : `+${formatMetricValue(stepA)} ${goal.unit}`}
+                  </button>
+                  <button
+                    className="goaly-visual-action-btn water-soft"
+                    disabled={busy}
+                    onClick={() => void handleStepTap(stepB)}
+                    type="button"
+                  >
+                    +{formatMetricValue(stepB)} {goal.unit}
+                  </button>
+                </>
+              )}
             </div>
           )}
         </div>
@@ -413,21 +502,24 @@ export function GoalVisualWidget({
             type="button"
           >
             <h3 className="goaly-visual-title">{goal.title}</h3>
-            <p className="goaly-visual-sub">
-              {formatMetricValue(goal.current_value)} / {formatMetricValue(goal.target_value)}{' '}
-              {goal.unit}
-            </p>
+            <p className="goaly-visual-sub">{renderProgressSubtitle(false)}</p>
           </button>
 
           {onQuickIncrement && (
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <button
                 className="goaly-visual-action-btn savings"
-                disabled={busy}
-                onClick={() => void handleStepTap(quickStep)}
+                disabled={busy || (isDaily && goal.metric_mode === 'habit' && todayCompleted)}
+                onClick={() => void handleStepTap(goal.metric_mode === 'habit' ? 1 : quickStep)}
                 type="button"
               >
-                {busy ? '...' : `+${formatMetricValue(quickStep)} ${goal.unit}`}
+                {busy
+                  ? '...'
+                  : goal.metric_mode === 'habit'
+                    ? isDaily && todayCompleted
+                      ? 'Bajarildi ✓'
+                      : 'Bugun ✓'
+                    : `+${formatMetricValue(quickStep)} ${goal.unit}`}
               </button>
             </div>
           )}
@@ -479,21 +571,24 @@ export function GoalVisualWidget({
             type="button"
           >
             <h3 className="goaly-visual-title">{goal.title}</h3>
-            <p className="goaly-visual-sub">
-              {formatMetricValue(goal.current_value)} / {formatMetricValue(goal.target_value)}{' '}
-              {goal.unit} · {formatCompactDeadline(goal.deadline_date)}
-            </p>
+            <p className="goaly-visual-sub">{renderProgressSubtitle(true)}</p>
           </button>
 
           {onQuickIncrement && (
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <button
                 className="goaly-visual-action-btn violet"
-                disabled={busy}
-                onClick={() => void handleStepTap(quickStep)}
+                disabled={busy || (isDaily && goal.metric_mode === 'habit' && todayCompleted)}
+                onClick={() => void handleStepTap(goal.metric_mode === 'habit' ? 1 : quickStep)}
                 type="button"
               >
-                {busy ? '...' : `+${formatMetricValue(quickStep)} ${goal.unit}`}
+                {busy
+                  ? '...'
+                  : goal.metric_mode === 'habit'
+                    ? isDaily && todayCompleted
+                      ? 'Bajarildi ✓'
+                      : 'Bugun ✓'
+                    : `+${formatMetricValue(quickStep)} ${goal.unit}`}
               </button>
             </div>
           )}
@@ -605,12 +700,11 @@ export function GoalVisualWidget({
             <span className="goaly-visual-pill neutral">{horizonPill}</span>
           </div>
           <h3 className="goaly-visual-title mt-1">{goal.title}</h3>
-          <p className="goaly-visual-sub">
-            {formatMetricValue(goal.current_value)} / {formatMetricValue(goal.target_value)}{' '}
-            {goal.unit} · {formatCompactDeadline(goal.deadline_date)}
-          </p>
+          <p className="goaly-visual-sub">{renderProgressSubtitle(true)}</p>
         </button>
-        <span className="goaly-visual-pct-big">{pct}%</span>
+        <span className="goaly-visual-pct-big">
+          {pct}%{isDaily && todayCompleted ? ' ✓' : ''}
+        </span>
       </div>
 
       <div className="mt-3 flex items-center gap-3">
@@ -623,21 +717,23 @@ export function GoalVisualWidget({
           role="progressbar"
         >
           <div
-            className="goaly-progress-fill purple"
+            className={`goaly-progress-fill ${isDaily && todayCompleted ? 'cyan' : 'purple'}`}
             style={{ ['--progress' as string]: `${pct}%` }}
           />
         </div>
         {onQuickIncrement && (
           <button
             className="goaly-visual-action-btn violet"
-            disabled={busy}
-            onClick={() => void handleStepTap(quickStep)}
+            disabled={busy || (isDaily && goal.metric_mode === 'habit' && todayCompleted)}
+            onClick={() => void handleStepTap(goal.metric_mode === 'habit' ? 1 : quickStep)}
             type="button"
           >
             {busy
               ? '...'
               : goal.metric_mode === 'habit'
-                ? 'Bugun ✓'
+                ? isDaily && todayCompleted
+                  ? 'Bajarildi ✓'
+                  : 'Bugun ✓'
                 : `+${formatMetricValue(quickStep)}`}
           </button>
         )}
