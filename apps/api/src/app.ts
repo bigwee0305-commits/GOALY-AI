@@ -7,6 +7,7 @@ import { authRoutes } from './routes/auth.js';
 import { checkInRoutes } from './routes/check-ins.js';
 import { diaryRoutes } from './routes/diary.js';
 import { goalRoutes } from './routes/goals.js';
+import { growthRoutes } from './routes/growth.js';
 import { healthRoute } from './routes/health.js';
 import { statsRoutes } from './routes/stats.js';
 import { taskRoutes } from './routes/tasks.js';
@@ -44,6 +45,7 @@ app.route('/api/v1', taskRoutes);
 app.route('/api/v1', checkInRoutes);
 app.route('/api/v1', statsRoutes);
 app.route('/api/v1', diaryRoutes);
+app.route('/api/v1', growthRoutes);
 app.route('/api/v1', aiRoutes);
 app.route('/api/v1', telegramWebhookRoutes);
 

@@ -4,6 +4,7 @@ import { isDemoMode, type ApiMode } from '../api/client.js';
 import { getUserFacingErrorMessage } from '../api/errors.js';
 import { api } from '../api/index.js';
 import { BellIcon, PaletteIcon } from '../components/icons.js';
+import { ReferralProCard } from '../components/ReferralProCard.js';
 import { ThemeModeSelector } from '../components/ThemeToggle.js';
 import { useToast } from '../components/Toast.js';
 import { Badge, Button, DemoLabel, Field, Input, Select, StatusBanner } from '../components/ui.js';
@@ -206,6 +207,8 @@ export function ProfileScreen({
       <div className="grid gap-5 lg:grid-cols-12 lg:items-start">
         {/* Appearance & Account Summary */}
         <div className="space-y-5 lg:col-span-5">
+          <ReferralProCard />
+
           <section className="goaly-card">
             <div className="mb-4 flex items-center gap-3">
               <span aria-hidden="true" className="goaly-stat-icon purple">

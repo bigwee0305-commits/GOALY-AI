@@ -34,9 +34,27 @@ interface DiaryScreenProps {
   profile: UserPublic;
   mode: ApiMode;
   onNavigate: (screen: AppScreen) => void;
+  onProfileUpdated?: (updated: UserPublic) => void;
 }
 
-type ActiveDrawer = 'none' | 'prompt' | 'gratitude' | 'tags' | 'paper';
+type ActiveDrawer = 'none' | 'prompt' | 'gratitude' | 'tags' | 'paper' | 'lock';
+
+function readDiaryUnlockedSession(userId: string): boolean {
+  try {
+    return window.sessionStorage.getItem(`goaly:diary-unlocked:${userId}`) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeDiaryUnlockedSession(userId: string, unlocked: boolean): void {
+  try {
+    if (unlocked) window.sessionStorage.setItem(`goaly:diary-unlocked:${userId}`, '1');
+    else window.sessionStorage.removeItem(`goaly:diary-unlocked:${userId}`);
+  } catch {
+    // ignore storage quota
+  }
+}
 
 function PageWatermark({ variant }: { variant: DiaryThemeVariant }) {
   if (variant === 'female') {
@@ -115,7 +133,7 @@ function PageWatermark({ variant }: { variant: DiaryThemeVariant }) {
   );
 }
 
-export function DiaryScreen({ profile, onNavigate }: DiaryScreenProps) {
+export function DiaryScreen({ profile, onNavigate, onProfileUpdated }: DiaryScreenProps) {
   const { showToast } = useToast();
   const theme = useMemo(() => resolveDiaryTheme(profile.gender), [profile.gender]);
   const todayDate = useMemo(() => getLocalIsoDate(profile.timezone), [profile.timezone]);
@@ -125,6 +143,124 @@ export function DiaryScreen({ profile, onNavigate }: DiaryScreenProps) {
     () => formatDiaryOwnerTitle(profile.full_name || profile.first_name),
     [profile.full_name, profile.first_name],
   );
+
+  // PIN Lock State
+  const hasPin = Boolean(profile.has_diary_pin);
+  const [unlocked, setUnlocked] = useState(() => !hasPin || readDiaryUnlockedSession(profile.id));
+  const [pinEntry, setPinEntry] = useState('');
+  const [pinVerifying, setPinVerifying] = useState(false);
+  const [pinError, setPinError] = useState('');
+
+  // Inside-book PIN Management Drawer State
+  const [newPin, setNewPin] = useState('');
+  const [currentPinInput, setCurrentPinInput] = useState('');
+  const [pinSaving, setPinSaving] = useState(false);
+  const [pinDrawerError, setPinDrawerError] = useState('');
+
+  useEffect(() => {
+    if (!hasPin) setUnlocked(true);
+  }, [hasPin]);
+
+  async function submitUnlockPin(code: string) {
+    if (pinVerifying || code.length !== 4) return;
+    setPinVerifying(true);
+    setPinError('');
+    try {
+      await api.verifyDiaryPin({ pin: code });
+      writeDiaryUnlockedSession(profile.id, true);
+      setUnlocked(true);
+      setPinEntry('');
+      hapticNotification('success');
+    } catch (reason) {
+      setPinEntry('');
+      setPinError(getUserFacingErrorMessage(reason, 'PIN-kod noto‘g‘ri. Qayta urinib ko‘ring.'));
+      hapticNotification('error');
+    } finally {
+      setPinVerifying(false);
+    }
+  }
+
+  function pressKeypad(digit: string) {
+    if (pinVerifying) return;
+    hapticSelection();
+    setPinError('');
+    if (digit === 'del') {
+      setPinEntry((prev) => prev.slice(0, -1));
+      return;
+    }
+    if (pinEntry.length >= 4) return;
+    const next = `${pinEntry}${digit}`;
+    setPinEntry(next);
+    if (next.length === 4) {
+      void submitUnlockPin(next);
+    }
+  }
+
+  async function handleSetOrChangePin() {
+    if (pinSaving) return;
+    setPinDrawerError('');
+    if (!/^\d{4}$/.test(newPin)) {
+      setPinDrawerError('Yangi PIN-kod aniq 4 ta raqamdan iborat bo‘lishi kerak.');
+      return;
+    }
+    if (hasPin && !/^\d{4}$/.test(currentPinInput)) {
+      setPinDrawerError('Joriy 4 xonali PIN-kodni kiriting.');
+      return;
+    }
+    setPinSaving(true);
+    try {
+      await api.setDiaryPin({
+        pin: newPin,
+        ...(hasPin ? { current_pin: currentPinInput } : {}),
+      });
+      writeDiaryUnlockedSession(profile.id, true);
+      onProfileUpdated?.({ ...profile, has_diary_pin: true });
+      setNewPin('');
+      setCurrentPinInput('');
+      setActiveDrawer('none');
+      hapticNotification('success');
+      showToast('Kundalik PIN-kodi o‘rnatildi 🔒', 'success');
+    } catch (reason) {
+      setPinDrawerError(getUserFacingErrorMessage(reason, 'PIN-kodni saqlab bo‘lmadi.'));
+      hapticNotification('error');
+    } finally {
+      setPinSaving(false);
+    }
+  }
+
+  async function handleRemovePin() {
+    if (pinSaving) return;
+    setPinDrawerError('');
+    if (!/^\d{4}$/.test(currentPinInput)) {
+      setPinDrawerError('O‘chirish uchun joriy 4 xonali PIN-kodni kiriting.');
+      return;
+    }
+    setPinSaving(true);
+    try {
+      await api.removeDiaryPin({ current_pin: currentPinInput });
+      writeDiaryUnlockedSession(profile.id, false);
+      onProfileUpdated?.({ ...profile, has_diary_pin: false });
+      setCurrentPinInput('');
+      setNewPin('');
+      setActiveDrawer('none');
+      hapticNotification('success');
+      showToast('Kundalik PIN-qulfi olib tashlandi.', 'info');
+    } catch (reason) {
+      setPinDrawerError(getUserFacingErrorMessage(reason, 'PIN-kodni o‘chirib bo‘lmadi.'));
+      hapticNotification('error');
+    } finally {
+      setPinSaving(false);
+    }
+  }
+
+  function handleLockNow() {
+    hapticImpact('light');
+    writeDiaryUnlockedSession(profile.id, false);
+    setUnlocked(false);
+    setPinEntry('');
+    setPinError('');
+    setActiveDrawer('none');
+  }
 
   const [entries, setEntries] = useState<DiaryEntry[]>([]);
   const [stats, setStats] = useState<DiaryStatsSummary>({
@@ -371,6 +507,77 @@ export function DiaryScreen({ profile, onNavigate }: DiaryScreenProps) {
       return null;
     }
   }, [lastSavedAt, profile.timezone]);
+
+  if (hasPin && !unlocked) {
+    return (
+      <div className="goaly-diary-root" data-diary-theme={theme.variant}>
+        <article className="goaly-book goaly-book-locked">
+          <div className="goaly-book-spine" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+            <span />
+            <span />
+            <span />
+            <span />
+          </div>
+          <PageWatermark variant={theme.variant} />
+          <div className="goaly-book-lock-screen">
+            <div className="goaly-book-lock-emblem" aria-hidden="true">
+              🔒
+            </div>
+            <h1 className="goaly-book-lock-title">{ownerTitle}</h1>
+            <p className="goaly-book-lock-sub">
+              Shaxsiy sahifalaringiz qulflangan. 4 xonali PIN-kodni kiriting
+            </p>
+
+            <div className="goaly-pin-dots" aria-label={`Kiritilgan raqamlar: ${pinEntry.length} / 4`}>
+              {[0, 1, 2, 3].map((idx) => (
+                <span
+                  className={`goaly-pin-dot ${idx < pinEntry.length ? 'filled' : ''}`}
+                  key={idx}
+                />
+              ))}
+            </div>
+
+            {pinError && <p className="goaly-pin-error">{pinError}</p>}
+
+            <div className="goaly-pin-keypad" role="group" aria-label="PIN klaviatura">
+              {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (
+                <button
+                  className="goaly-pin-key"
+                  disabled={pinVerifying}
+                  key={digit}
+                  onClick={() => pressKeypad(digit)}
+                  type="button"
+                >
+                  {digit}
+                </button>
+              ))}
+              <span aria-hidden="true" />
+              <button
+                className="goaly-pin-key"
+                disabled={pinVerifying}
+                onClick={() => pressKeypad('0')}
+                type="button"
+              >
+                0
+              </button>
+              <button
+                aria-label="O‘chirish"
+                className="goaly-pin-key goaly-pin-key-del"
+                disabled={pinVerifying || pinEntry.length === 0}
+                onClick={() => pressKeypad('del')}
+                type="button"
+              >
+                ⌫
+              </button>
+            </div>
+          </div>
+        </article>
+      </div>
+    );
+  }
 
   return (
     <div className="goaly-diary-root" data-diary-theme={theme.variant}>
@@ -699,6 +906,72 @@ export function DiaryScreen({ profile, onNavigate }: DiaryScreenProps) {
                 </div>
               )}
 
+              {activeDrawer === 'lock' && (
+                <div className="goaly-book-drawer space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold text-[var(--diary-ink)]">
+                      🔒 Kundalik PIN-qulfi {hasPin ? '(Yoqilgan)' : '(O‘chirilgan)'}
+                    </span>
+                    {hasPin && (
+                      <button
+                        className="goaly-book-drawer-ghost"
+                        onClick={handleLockNow}
+                        type="button"
+                      >
+                        🔐 Hozir qulflash
+                      </button>
+                    )}
+                  </div>
+
+                  {hasPin && (
+                    <input
+                      aria-label="Joriy 4 xonali PIN"
+                      className="goaly-book-index-search w-full"
+                      inputMode="numeric"
+                      maxLength={4}
+                      onChange={(e) => setCurrentPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                      placeholder="Joriy 4 xonali PIN..."
+                      type="password"
+                      value={currentPinInput}
+                    />
+                  )}
+
+                  <input
+                    aria-label="Yangi 4 xonali PIN"
+                    className="goaly-book-index-search w-full"
+                    inputMode="numeric"
+                    maxLength={4}
+                    onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                    placeholder={hasPin ? 'Yangi 4 xonali PIN (almashtirish uchun)...' : '4 xonali PIN yarating (masalan: 2580)...'}
+                    type="password"
+                    value={newPin}
+                  />
+
+                  {pinDrawerError && <p className="goaly-pin-error text-left">{pinDrawerError}</p>}
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      className="goaly-book-drawer-primary"
+                      disabled={pinSaving}
+                      onClick={() => void handleSetOrChangePin()}
+                      type="button"
+                    >
+                      {pinSaving ? 'Saqlanmoqda…' : hasPin ? 'PINni yangilash' : 'PIN o‘rnatish'}
+                    </button>
+                    {hasPin && (
+                      <button
+                        className="goaly-book-drawer-ghost"
+                        disabled={pinSaving}
+                        onClick={() => void handleRemovePin()}
+                        type="button"
+                      >
+                        Qulfni olib tashlash
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {/* Subtle Inside-Book Writing Toolbar */}
               <div className="goaly-book-tools" role="toolbar" aria-label="Kundalik vositalari">
                 <button
@@ -735,6 +1008,15 @@ export function DiaryScreen({ profile, onNavigate }: DiaryScreenProps) {
                 >
                   <span aria-hidden="true">📄</span>
                   <span>Varaq</span>
+                </button>
+                <button
+                  aria-expanded={activeDrawer === 'lock'}
+                  className={`goaly-book-tool-btn ${activeDrawer === 'lock' || hasPin ? 'active' : ''}`}
+                  onClick={() => toggleDrawer('lock')}
+                  type="button"
+                >
+                  <span aria-hidden="true">🔒</span>
+                  <span>{hasPin ? 'Qulf ✓' : 'Qulf'}</span>
                 </button>
               </div>
 

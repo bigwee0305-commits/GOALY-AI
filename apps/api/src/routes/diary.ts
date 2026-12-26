@@ -1,20 +1,26 @@
 import {
   listDiaryEntriesQuerySchema,
+  removeDiaryPinSchema,
+  setDiaryPinSchema,
   upsertDiaryEntrySchema,
   uuidSchema,
+  verifyDiaryPinSchema,
   type ApiSuccessResponse,
   type DeleteDiaryEntryResponse,
   type DiaryEntry,
   type DiaryMood,
   type DiaryPaperStyle,
+  type DiaryPinStatusResponse,
   type DiaryStatsSummary,
   type ListDiaryEntriesResponse,
   type UpsertDiaryEntryResponse,
+  type VerifyDiaryPinResponse,
 } from '@goaly/shared';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
+import { bytesToHex, hmacSha256, timingSafeEqualStrings, utf8ToBytes } from '../auth/crypto.js';
 import { requireAuth } from '../auth/middleware.js';
 import { getD1Database, type D1Row } from '../db/d1.js';
-import { createDiaryRepository } from '../db/repositories.js';
+import { createDiaryRepository, createUserRepository } from '../db/repositories.js';
 import { addDays, getLocalDate } from '../domain/timezone.js';
 import type { AppEnv } from '../env.js';
 import { apiError, parseJsonBody, zodDetails } from './http-helpers.js';
@@ -158,6 +164,116 @@ diaryRoutes.put('/diary', async (c) => {
   };
   return c.json(response, 200);
 });
+
+async function hashDiaryPin(userId: string, pin: string): Promise<string> {
+  const bytes = await hmacSha256(utf8ToBytes(`goaly-diary-pin:${userId}`), utf8ToBytes(pin));
+  return bytesToHex(bytes);
+}
+
+diaryRoutes.post('/diary/pin', async (c) => {
+  const json = await parseJsonBody(c);
+  if (!json.ok) return json.response;
+
+  const parsed = setDiaryPinSchema.safeParse(json.data);
+  if (!parsed.success) {
+    return apiError(c, 400, 'VALIDATION_ERROR', 'PIN-kod noto‘g‘ri.', zodDetails(parsed.error));
+  }
+
+  const user = c.get('authUser');
+  const db = getD1Database(c.env);
+  const userRepo = createUserRepository(db);
+  const row = await userRepo.findById(user.id);
+  const existingHash = row?.diary_pin_hash ? String(row.diary_pin_hash) : null;
+
+  if (existingHash) {
+    if (!parsed.data.current_pin) {
+      return apiError(c, 400, 'VALIDATION_ERROR', 'PIN-kodni o‘zgartirish uchun joriy PIN kerak.');
+    }
+    const candidateHash = await hashDiaryPin(user.id, parsed.data.current_pin);
+    const matches = await timingSafeEqualStrings(candidateHash, existingHash);
+    if (!matches) {
+      return apiError(c, 403, 'INVALID_PIN', 'Joriy PIN-kod noto‘g‘ri.');
+    }
+  }
+
+  const nextHash = await hashDiaryPin(user.id, parsed.data.pin);
+  await userRepo.setDiaryPinHash(user.id, nextHash, new Date().toISOString());
+
+  const response: ApiSuccessResponse<DiaryPinStatusResponse> = {
+    ok: true,
+    data: { has_diary_pin: true },
+  };
+  return c.json(response, 200);
+});
+
+diaryRoutes.post('/diary/pin/verify', async (c) => {
+  const json = await parseJsonBody(c);
+  if (!json.ok) return json.response;
+
+  const parsed = verifyDiaryPinSchema.safeParse(json.data);
+  if (!parsed.success) {
+    return apiError(c, 400, 'VALIDATION_ERROR', 'PIN-kod 4 ta raqam bo‘lishi kerak.', zodDetails(parsed.error));
+  }
+
+  const user = c.get('authUser');
+  const db = getD1Database(c.env);
+  const row = await createUserRepository(db).findById(user.id);
+  const existingHash = row?.diary_pin_hash ? String(row.diary_pin_hash) : null;
+
+  if (!existingHash) {
+    const response: ApiSuccessResponse<VerifyDiaryPinResponse> = {
+      ok: true,
+      data: { unlocked: true },
+    };
+    return c.json(response, 200);
+  }
+
+  const candidateHash = await hashDiaryPin(user.id, parsed.data.pin);
+  const matches = await timingSafeEqualStrings(candidateHash, existingHash);
+  if (!matches) {
+    return apiError(c, 403, 'INVALID_PIN', 'PIN-kod noto‘g‘ri. Qayta urinib ko‘ring.');
+  }
+
+  const response: ApiSuccessResponse<VerifyDiaryPinResponse> = {
+    ok: true,
+    data: { unlocked: true },
+  };
+  return c.json(response, 200);
+});
+
+async function handleRemoveDiaryPin(c: Context<AppEnv>) {
+  const json = await parseJsonBody(c);
+  if (!json.ok) return json.response;
+
+  const parsed = removeDiaryPinSchema.safeParse(json.data);
+  if (!parsed.success) {
+    return apiError(c, 400, 'VALIDATION_ERROR', 'PIN-kodni o‘chirish uchun joriy PIN kerak.', zodDetails(parsed.error));
+  }
+
+  const user = c.get('authUser');
+  const db = getD1Database(c.env);
+  const userRepo = createUserRepository(db);
+  const row = await userRepo.findById(user.id);
+  const existingHash = row?.diary_pin_hash ? String(row.diary_pin_hash) : null;
+
+  if (existingHash) {
+    const candidateHash = await hashDiaryPin(user.id, parsed.data.current_pin);
+    const matches = await timingSafeEqualStrings(candidateHash, existingHash);
+    if (!matches) {
+      return apiError(c, 403, 'INVALID_PIN', 'Joriy PIN-kod noto‘g‘ri.');
+    }
+  }
+
+  await userRepo.setDiaryPinHash(user.id, null, new Date().toISOString());
+  const response: ApiSuccessResponse<DiaryPinStatusResponse> = {
+    ok: true,
+    data: { has_diary_pin: false },
+  };
+  return c.json(response, 200);
+}
+
+diaryRoutes.post('/diary/pin/remove', handleRemoveDiaryPin);
+diaryRoutes.delete('/diary/pin', handleRemoveDiaryPin);
 
 diaryRoutes.delete('/diary/:id', async (c) => {
   const idParsed = uuidSchema.safeParse(c.req.param('id'));

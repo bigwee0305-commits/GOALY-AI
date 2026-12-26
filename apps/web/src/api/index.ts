@@ -44,4 +44,25 @@ export const api = {
     call(ENDPOINT_NAMES.upsertDiaryEntry, input),
   deleteDiaryEntry: (entryId: string) =>
     call(ENDPOINT_NAMES.deleteDiaryEntry, { entry_id: entryId }),
+  setDiaryPin: (input: EndpointInput<'setDiaryPin'>) =>
+    call(ENDPOINT_NAMES.setDiaryPin, input),
+  verifyDiaryPin: (input: EndpointInput<'verifyDiaryPin'>) =>
+    call(ENDPOINT_NAMES.verifyDiaryPin, input),
+  removeDiaryPin: (input: EndpointInput<'removeDiaryPin'>) =>
+    call(ENDPOINT_NAMES.removeDiaryPin, input),
+  getGrowthSummary: () => call(ENDPOINT_NAMES.getGrowthSummary, {}),
+  claimReferral: (code: string) => call(ENDPOINT_NAMES.claimReferral, { code }),
+  listChallenges: () => call(ENDPOINT_NAMES.listChallenges, {}),
+  createChallenge: (input: EndpointInput<'createChallenge'>) =>
+    call(ENDPOINT_NAMES.createChallenge, input),
+  joinChallenge: (code: string) => call(ENDPOINT_NAMES.joinChallenge, { code }),
+  checkInChallenge: (challengeId: string) =>
+    call(ENDPOINT_NAMES.checkInChallenge, { challenge_id: challengeId }),
+  nudgeChallenge: (challengeId: string, targetUserId: string) =>
+    call(ENDPOINT_NAMES.nudgeChallenge, {
+      challenge_id: challengeId,
+      target_user_id: targetUserId,
+    }),
+  leaveChallenge: (challengeId: string) =>
+    call(ENDPOINT_NAMES.leaveChallenge, { challenge_id: challengeId }),
 };

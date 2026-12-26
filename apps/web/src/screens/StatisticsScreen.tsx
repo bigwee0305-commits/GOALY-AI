@@ -3,6 +3,7 @@ import type {
   AiCoachResponse,
   GoalStatus,
   GoalSummary,
+  GrowthSummaryResponse,
   PaceStatus,
   StatsOverviewResponse,
   StatsRange,
@@ -12,6 +13,7 @@ import { getUserFacingErrorMessage } from '../api/errors.js';
 import { api } from '../api/index.js';
 import { GOAL_HORIZON_LABELS, inferGoalHorizon, inferGoalVisualTheme } from '../catalog/plan-catalog.js';
 import { VisualThemeMiniIcon } from '../components/GoalVisualWidget.js';
+import { ShareStoryModal } from '../components/ShareStoryModal.js';
 import {
   ChartBarIcon,
   CheckCircleIcon,
@@ -871,11 +873,19 @@ function GoalLeaderboardCard({
 /* Main StatisticsScreen                                                      */
 /* -------------------------------------------------------------------------- */
 
-export function StatisticsScreen({ mode }: { mode: ApiMode }) {
+export function StatisticsScreen({
+  mode,
+  displayName = 'GOALY Foydalanuvchi',
+}: {
+  mode: ApiMode;
+  displayName?: string;
+}) {
   const { showToast } = useToast();
   const [range, setRange] = useState<StatsRange>('30d');
   const [stats, setStats] = useState<StatsOverviewResponse | null>(null);
   const [goals, setGoals] = useState<GoalSummary[]>([]);
+  const [growth, setGrowth] = useState<GrowthSummaryResponse | null>(null);
+  const [storyOpen, setStoryOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [retryCount, setRetryCount] = useState(0);
@@ -898,11 +908,16 @@ export function StatisticsScreen({ mode }: { mode: ApiMode }) {
     const request = ++requestSequence.current;
     setLoading(true);
     setError('');
-    void Promise.all([api.getStats({ range }), api.listGoals({ limit: 50 })])
-      .then(([statsResult, goalsResult]) => {
+    void Promise.all([
+      api.getStats({ range }),
+      api.listGoals({ limit: 50 }),
+      api.getGrowthSummary().catch(() => null),
+    ])
+      .then(([statsResult, goalsResult, growthResult]) => {
         if (!mounted.current || request !== requestSequence.current) return;
         setStats(statsResult);
         setGoals(goalsResult.items);
+        if (growthResult) setGrowth(growthResult);
       })
       .catch((reason: unknown) => {
         if (mounted.current && request === requestSequence.current) setError(errorMessage(reason));
@@ -954,23 +969,50 @@ export function StatisticsScreen({ mode }: { mode: ApiMode }) {
           )}
         </div>
 
-        <div aria-label="Statistika davri" className="goaly-pills-bar" role="group">
-          {STATISTICS_PERIODS.map((period) => (
-            <button
-              aria-pressed={range === period.value}
-              className={`goaly-pill-tab ${range === period.value ? 'active' : ''}`}
-              key={period.value}
+        <div className="flex flex-wrap items-center gap-2">
+          {viewState === 'ready' && stats && report && (
+            <Button
               onClick={() => {
                 hapticSelection();
-                setRange(period.value);
+                setStoryOpen(true);
               }}
-              type="button"
+              size="sm"
+              variant="primary"
             >
-              {period.label}
-            </button>
-          ))}
+              📤 Stories kartasi
+            </Button>
+          )}
+          <div aria-label="Statistika davri" className="goaly-pills-bar" role="group">
+            {STATISTICS_PERIODS.map((period) => (
+              <button
+                aria-pressed={range === period.value}
+                className={`goaly-pill-tab ${range === period.value ? 'active' : ''}`}
+                key={period.value}
+                onClick={() => {
+                  hapticSelection();
+                  setRange(period.value);
+                }}
+                type="button"
+              >
+                {period.label}
+              </button>
+            ))}
+          </div>
         </div>
       </section>
+
+      {storyOpen && stats && report && (
+        <ShareStoryModal
+          botUsername={growth?.bot_username}
+          disciplineScore={report.rank.score}
+          displayName={displayName}
+          goals={goals}
+          inviteUrl={growth?.invite_url}
+          onClose={() => setStoryOpen(false)}
+          scoreLabel={report.rank.label}
+          stats={stats}
+        />
+      )}
 
       {viewState === 'loading' && (
         <div aria-label="Statistika yuklanmoqda" className="space-y-4" role="status">

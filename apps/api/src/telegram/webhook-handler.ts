@@ -11,11 +11,17 @@ import type { GeminiClient } from '../ai/gemini-client.js';
 import { toPublicUser } from '../auth/middleware.js';
 import type { D1Database, D1Row } from '../db/d1.js';
 import {
+  createChallengeRepository,
   createCheckInRepository,
   createGoalRepository,
+  createGrowthRepository,
   createTaskRepository,
   createUserRepository,
 } from '../db/repositories.js';
+import {
+  PRO_DAYS_FOR_INVITED_FRIEND,
+  PRO_DAYS_PER_FRIEND,
+} from '../routes/growth.js';
 import type { TelegramBotApi, TelegramInlineKeyboardMarkup } from './bot-api.js';
 
 export interface TelegramUserPayload {
@@ -520,11 +526,77 @@ export async function handleTelegramWebhookUpdate(
     const user = await upsertBotUser(db, update.message.from, nowIso);
     if (!user) return { handled: false, ignored: true };
     const chatId = update.message.chat.id;
-    const { command } = parseCommand(update.message.text);
+    const { command, args } = parseCommand(update.message.text);
     const goalRepo = createGoalRepository(db);
     const checkInRepo = createCheckInRepository(db);
 
     if (command === '/start') {
+      let deepLinkBanner = '';
+
+      if (args.toLowerCase().startsWith('ref_')) {
+        const refCode = args.slice(4).trim().toUpperCase();
+        if (refCode.length >= 4) {
+          const userRepo = createUserRepository(db);
+          const growthRepo = createGrowthRepository(db);
+          const referrer = await userRepo.findByReferralCode(refCode);
+          if (referrer && String(referrer.id) !== user.id) {
+            const recorded = await growthRepo.recordReferralAtomic({
+              id: crypto.randomUUID(),
+              referrerUserId: String(referrer.id),
+              referredUserId: user.id,
+              now: nowIso,
+            });
+            if (recorded) {
+              await Promise.all([
+                userRepo.extendProDays(String(referrer.id), PRO_DAYS_PER_FRIEND, nowIso),
+                userRepo.extendProDays(user.id, PRO_DAYS_FOR_INVITED_FRIEND, nowIso),
+              ]);
+              deepLinkBanner = `🎁 Do‘stingiz taklifi qabul qilindi! Sizga +${PRO_DAYS_FOR_INVITED_FRIEND} kun GOALY PRO sovg‘a qilindi.`;
+              const refTgId = Number(referrer.telegram_id);
+              if (Number.isSafeInteger(refTgId) && refTgId > 0) {
+                try {
+                  await botApi.sendMessage({
+                    chat_id: refTgId,
+                    text: `🎉 Do‘stingiz ${user.first_name} sizning havolangiz orqali qo‘shildi! Sizga +${PRO_DAYS_PER_FRIEND} kun GOALY PRO qo‘shildi 👑`,
+                  });
+                } catch {
+                  // Ignore if referrer blocked bot
+                }
+              }
+            }
+          }
+        }
+      } else if (args.toLowerCase().startsWith('chal_')) {
+        const chalCode = args.slice(5).trim().toUpperCase();
+        if (chalCode.length >= 4) {
+          const chalRepo = createChallengeRepository(db);
+          const ch = await chalRepo.findByCode(chalCode);
+          if (ch) {
+            const joined = await chalRepo.joinChallenge({
+              challengeId: String(ch.id),
+              userId: user.id,
+              displayName: (user.full_name || user.first_name).trim().slice(0, 80),
+              now: nowIso,
+            });
+            deepLinkBanner = `🤝 Siz «${String(ch.title)}» (${Number(ch.target_days)} kun) challenge’iga qo‘shildingiz! Mini App → Maqsadlar → Challenge bo‘limida birga boshlang 🔥`;
+            if (joined.joined && String(ch.creator_user_id) !== user.id) {
+              const creator = await createUserRepository(db).findById(String(ch.creator_user_id));
+              const creatorTgId = Number(creator?.telegram_id ?? 0);
+              if (Number.isSafeInteger(creatorTgId) && creatorTgId > 0) {
+                try {
+                  await botApi.sendMessage({
+                    chat_id: creatorTgId,
+                    text: `🤝 ${user.first_name} sizning «${String(ch.title)}» challenge’ingizga qo‘shildi! Birga g‘alaba qozoning 🔥`,
+                  });
+                } catch {
+                  // Ignore if creator blocked bot
+                }
+              }
+            }
+          }
+        }
+      }
+
       const [today, goals, checkIns] = await Promise.all([
         loadTodayTasks(db, user.id, user.timezone, now),
         goalRepo.listAllNonArchivedForUser(user.id),
@@ -542,6 +614,7 @@ export async function handleTelegramWebhookUpdate(
         chat_id: chatId,
         text: [
           `Assalomu alaykum, ${user.first_name}! ${APP_NAME} ga xush kelibsiz.`,
+          ...(deepLinkBanner ? ['', deepLinkBanner] : []),
           '',
           `📊 Bugungi holat: ${renderBar(pct)} (${today.completed}/${today.total})`,
           `🎯 Faol maqsadlar: ${activeGoals} · Yakunlangan: ${completedGoals}`,

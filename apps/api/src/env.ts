@@ -6,6 +6,7 @@ export interface AppBindings {
   APP_ENV?: string;
   CORS_ORIGIN?: string;
   MINI_APP_URL?: string;
+  BOT_USERNAME?: string;
   DB?: D1Database;
   DATABASE_URL?: string;
   /** Cloudflare Worker Secrets (set via `wrangler secret put`) */

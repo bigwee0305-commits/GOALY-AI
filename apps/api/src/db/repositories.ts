@@ -10,6 +10,10 @@ const userRow = (row: D1Row | null): D1Row | null =>
         gender: row.gender == null ? null : String(row.gender),
         weight_kg: row.weight_kg == null ? null : Number(row.weight_kg),
         onboarding_completed: decodeBoolean(row.onboarding_completed),
+        diary_pin_hash: row.diary_pin_hash == null ? null : String(row.diary_pin_hash),
+        referral_code: row.referral_code == null ? null : String(row.referral_code),
+        referred_by_user_id: row.referred_by_user_id == null ? null : String(row.referred_by_user_id),
+        pro_until: row.pro_until == null ? null : String(row.pro_until),
         reminder_enabled: decodeBoolean(row.reminder_enabled),
         weekly_summary_enabled: decodeBoolean(row.weekly_summary_enabled),
         weekly_summary_weekday: Number(row.weekly_summary_weekday),
@@ -34,6 +38,10 @@ async function ensureUserProfileColumns(db: D1Database): Promise<void> {
     ['gender', 'ALTER TABLE users ADD COLUMN gender TEXT'],
     ['weight_kg', 'ALTER TABLE users ADD COLUMN weight_kg REAL'],
     ['onboarding_completed', 'ALTER TABLE users ADD COLUMN onboarding_completed INTEGER NOT NULL DEFAULT 0'],
+    ['diary_pin_hash', 'ALTER TABLE users ADD COLUMN diary_pin_hash TEXT'],
+    ['referral_code', 'ALTER TABLE users ADD COLUMN referral_code TEXT'],
+    ['referred_by_user_id', 'ALTER TABLE users ADD COLUMN referred_by_user_id TEXT'],
+    ['pro_until', 'ALTER TABLE users ADD COLUMN pro_until TEXT'],
   ];
   for (const [colName, ddl] of additions) {
     if (!existing.has(colName)) {
@@ -72,6 +80,54 @@ export function createUserRepository(db: D1Database) {
       return this.findById(id);
     },
     async disableAllReminders(id: string, now: string) { await run(db,'UPDATE users SET reminder_enabled=0,weekly_summary_enabled=0,updated_at=? WHERE id=?',[now,id]); return this.findById(id); },
+    async setDiaryPinHash(id: string, pinHash: string | null, now: string) {
+      await ensureUserProfileColumns(db);
+      await run(db, 'UPDATE users SET diary_pin_hash=?,updated_at=? WHERE id=?', [pinHash, now, id]);
+      return this.findById(id);
+    },
+    async ensureReferralCode(id: string, now: string): Promise<string> {
+      await ensureUserProfileColumns(db);
+      const existing = await first<{ referral_code: string | null }>(
+        db,
+        'SELECT referral_code FROM users WHERE id=?',
+        [id],
+      );
+      if (existing?.referral_code) return String(existing.referral_code);
+      const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = 'GOA';
+      const bytes = new Uint8Array(5);
+      crypto.getRandomValues(bytes);
+      for (const b of bytes) code += alphabet[b % alphabet.length];
+      await run(
+        db,
+        'UPDATE users SET referral_code=COALESCE(referral_code,?),updated_at=? WHERE id=?',
+        [code, now, id],
+      );
+      const after = await first<{ referral_code: string | null }>(
+        db,
+        'SELECT referral_code FROM users WHERE id=?',
+        [id],
+      );
+      return String(after?.referral_code ?? code);
+    },
+    async findByReferralCode(code: string) {
+      await ensureUserProfileColumns(db);
+      return userRow(await first(db, 'SELECT * FROM users WHERE UPPER(referral_code)=UPPER(?)', [code]));
+    },
+    async extendProDays(id: string, days: number, now: string) {
+      await ensureUserProfileColumns(db);
+      const current = await first<{ pro_until: string | null }>(
+        db,
+        'SELECT pro_until FROM users WHERE id=?',
+        [id],
+      );
+      const nowMs = Date.parse(now);
+      const currentMs = current?.pro_until ? Date.parse(current.pro_until) : 0;
+      const baseMs = Number.isFinite(currentMs) && currentMs > nowMs ? currentMs : nowMs;
+      const nextIso = new Date(baseMs + days * 86_400_000).toISOString();
+      await run(db, 'UPDATE users SET pro_until=?,updated_at=? WHERE id=?', [nextIso, now, id]);
+      return this.findById(id);
+    },
     async listReminderEnabledUsers({limit=200,offset=0}: {limit?:number;offset?:number}={}) { return decoded(await all(db,'SELECT * FROM users WHERE reminder_enabled=1 ORDER BY created_at,id LIMIT ? OFFSET ?',[limit,offset]),userRow); },
     async listWeeklySummaryEnabledUsers({limit=200,offset=0}: {limit?:number;offset?:number}={}) { return decoded(await all(db,'SELECT * FROM users WHERE weekly_summary_enabled=1 ORDER BY created_at,id LIMIT ? OFFSET ?',[limit,offset]),userRow); },
   };
@@ -321,6 +377,244 @@ export function createDiaryRepository(db: D1Database) {
           [id, userId],
         ),
       );
+    },
+  };
+}
+
+const migratedGrowthDbs = new WeakSet<D1Database>();
+
+async function ensureGrowthTables(db: D1Database): Promise<void> {
+  if (migratedGrowthDbs.has(db)) return;
+  await ensureUserProfileColumns(db);
+  await run(
+    db,
+    `CREATE TABLE IF NOT EXISTS referrals (
+      id TEXT PRIMARY KEY NOT NULL,
+      referrer_user_id TEXT NOT NULL,
+      referred_user_id TEXT NOT NULL UNIQUE,
+      created_at TEXT NOT NULL
+    )`,
+  );
+  await run(
+    db,
+    'CREATE INDEX IF NOT EXISTS idx_referrals_referrer ON referrals (referrer_user_id, created_at DESC)',
+  );
+  await run(
+    db,
+    `CREATE TABLE IF NOT EXISTS challenges (
+      id TEXT PRIMARY KEY NOT NULL,
+      code TEXT NOT NULL UNIQUE,
+      creator_user_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      target_days INTEGER NOT NULL DEFAULT 21,
+      unit TEXT NOT NULL DEFAULT 'kun',
+      daily_target REAL NOT NULL DEFAULT 1,
+      start_date TEXT NOT NULL,
+      end_date TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'active',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
+  );
+  await run(
+    db,
+    `CREATE TABLE IF NOT EXISTS challenge_members (
+      id TEXT PRIMARY KEY NOT NULL,
+      challenge_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      display_name TEXT NOT NULL,
+      completed_days INTEGER NOT NULL DEFAULT 0,
+      streak_days INTEGER NOT NULL DEFAULT 0,
+      last_completed_date TEXT,
+      last_nudged_at TEXT,
+      joined_at TEXT NOT NULL,
+      UNIQUE (challenge_id, user_id)
+    )`,
+  );
+  await run(
+    db,
+    'CREATE INDEX IF NOT EXISTS idx_challenge_members_user ON challenge_members (user_id, joined_at DESC)',
+  );
+  migratedGrowthDbs.add(db);
+}
+
+export function createGrowthRepository(db: D1Database) {
+  return {
+    async recordReferralAtomic(input: {
+      id: string;
+      referrerUserId: string;
+      referredUserId: string;
+      now: string;
+    }): Promise<boolean> {
+      await ensureGrowthTables(db);
+      const row = await first(
+        db,
+        `INSERT INTO referrals(id,referrer_user_id,referred_user_id,created_at)
+         VALUES(?,?,?,?)
+         ON CONFLICT(referred_user_id) DO NOTHING RETURNING id`,
+        [input.id, input.referrerUserId, input.referredUserId, input.now],
+      );
+      if (!row) return false;
+      await run(
+        db,
+        'UPDATE users SET referred_by_user_id=?,updated_at=? WHERE id=? AND referred_by_user_id IS NULL',
+        [input.referrerUserId, input.now, input.referredUserId],
+      );
+      return true;
+    },
+    async countReferrals(referrerUserId: string): Promise<number> {
+      await ensureGrowthTables(db);
+      const row = await first<{ cnt: number }>(
+        db,
+        'SELECT COUNT(*) AS cnt FROM referrals WHERE referrer_user_id=?',
+        [referrerUserId],
+      );
+      return Number(row?.cnt ?? 0);
+    },
+  };
+}
+
+export function createChallengeRepository(db: D1Database) {
+  return {
+    async createWithCreator(input: {
+      id: string;
+      code: string;
+      creatorUserId: string;
+      creatorDisplayName: string;
+      title: string;
+      targetDays: number;
+      unit: string;
+      dailyTarget: number;
+      startDate: string;
+      endDate: string;
+      now: string;
+    }) {
+      await ensureGrowthTables(db);
+      await run(
+        db,
+        `INSERT INTO challenges(id,code,creator_user_id,title,target_days,unit,daily_target,start_date,end_date,status,created_at,updated_at)
+         VALUES(?,?,?,?,?,?,?,?,?,'active',?,?)`,
+        [
+          input.id,
+          input.code,
+          input.creatorUserId,
+          input.title,
+          input.targetDays,
+          input.unit,
+          input.dailyTarget,
+          input.startDate,
+          input.endDate,
+          input.now,
+          input.now,
+        ],
+      );
+      await run(
+        db,
+        `INSERT INTO challenge_members(id,challenge_id,user_id,display_name,completed_days,streak_days,joined_at)
+         VALUES(?,?,?,?,0,0,?)`,
+        [crypto.randomUUID(), input.id, input.creatorUserId, input.creatorDisplayName, input.now],
+      );
+      return this.findByIdWithMembers(input.id);
+    },
+    async findByCode(code: string) {
+      await ensureGrowthTables(db);
+      return first(db, 'SELECT * FROM challenges WHERE UPPER(code)=UPPER(?)', [code]);
+    },
+    async findByIdWithMembers(challengeId: string) {
+      await ensureGrowthTables(db);
+      const challenge = await first(db, 'SELECT * FROM challenges WHERE id=?', [challengeId]);
+      if (!challenge) return null;
+      const members = await all(
+        db,
+        'SELECT * FROM challenge_members WHERE challenge_id=? ORDER BY completed_days DESC, joined_at ASC',
+        [challengeId],
+      );
+      return { challenge, members };
+    },
+    async joinChallenge(input: {
+      challengeId: string;
+      userId: string;
+      displayName: string;
+      now: string;
+    }): Promise<{ joined: boolean }> {
+      await ensureGrowthTables(db);
+      const row = await first(
+        db,
+        `INSERT INTO challenge_members(id,challenge_id,user_id,display_name,completed_days,streak_days,joined_at)
+         VALUES(?,?,?,?,0,0,?)
+         ON CONFLICT(challenge_id,user_id) DO NOTHING RETURNING id`,
+        [crypto.randomUUID(), input.challengeId, input.userId, input.displayName, input.now],
+      );
+      return { joined: row !== null };
+    },
+    async listForUser(userId: string) {
+      await ensureGrowthTables(db);
+      const challenges = await all(
+        db,
+        `SELECT c.* FROM challenges c
+         JOIN challenge_members m ON m.challenge_id = c.id
+         WHERE m.user_id=?
+         ORDER BY c.created_at DESC`,
+        [userId],
+      );
+      const results = [];
+      for (const ch of challenges) {
+        const members = await all(
+          db,
+          'SELECT * FROM challenge_members WHERE challenge_id=? ORDER BY completed_days DESC, joined_at ASC',
+          [String(ch.id)],
+        );
+        results.push({ challenge: ch, members });
+      }
+      return results;
+    },
+    async checkInToday(input: {
+      challengeId: string;
+      userId: string;
+      todayDate: string;
+      yesterdayDate: string;
+    }) {
+      await ensureGrowthTables(db);
+      const member = await first(
+        db,
+        'SELECT * FROM challenge_members WHERE challenge_id=? AND user_id=?',
+        [input.challengeId, input.userId],
+      );
+      if (!member) return null;
+      if (String(member.last_completed_date ?? '') === input.todayDate) {
+        return this.findByIdWithMembers(input.challengeId);
+      }
+      const prevStreak = Number(member.streak_days ?? 0);
+      const nextStreak =
+        String(member.last_completed_date ?? '') === input.yesterdayDate ? prevStreak + 1 : 1;
+      const nextCompleted = Number(member.completed_days ?? 0) + 1;
+      await run(
+        db,
+        'UPDATE challenge_members SET completed_days=?,streak_days=?,last_completed_date=? WHERE id=?',
+        [nextCompleted, nextStreak, input.todayDate, String(member.id)],
+      );
+      return this.findByIdWithMembers(input.challengeId);
+    },
+    async recordNudge(input: {
+      challengeId: string;
+      targetUserId: string;
+      now: string;
+    }) {
+      await ensureGrowthTables(db);
+      await run(
+        db,
+        'UPDATE challenge_members SET last_nudged_at=? WHERE challenge_id=? AND user_id=?',
+        [input.now, input.challengeId, input.targetUserId],
+      );
+    },
+    async leaveChallenge(challengeId: string, userId: string): Promise<boolean> {
+      await ensureGrowthTables(db);
+      const deleted = await writeReturning(
+        db,
+        'DELETE FROM challenge_members WHERE challenge_id=? AND user_id=? RETURNING id',
+        [challengeId, userId],
+      );
+      return deleted !== null;
     },
   };
 }

@@ -6,3 +6,4 @@ export * from './task.js';
 export * from './check-in.js';
 export * from './stats.js';
 export * from './diary.js';
+export * from './growth.js';

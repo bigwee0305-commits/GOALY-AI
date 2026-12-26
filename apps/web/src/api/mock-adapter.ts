@@ -1,4 +1,5 @@
 import type {
+  ChallengeView,
   CreateGoalInput,
   CheckIn,
   DiaryEntry,
@@ -26,6 +27,10 @@ const SYNTHETIC_USER: UserPublic = {
   gender: 'male',
   weight_kg: 74,
   onboarding_completed: true,
+  has_diary_pin: false,
+  referral_code: 'GOADEMO1',
+  pro_until: null,
+  is_pro: false,
   username: 'goaly_demo',
   language_code: 'uz',
   timezone: 'Asia/Tashkent',
@@ -539,6 +544,61 @@ export function createMockAdapter(options: MockAdapterOptions = {}): EndpointTra
           is_favorite: false,
           created_at: '2026-12-24T17:10:00.000Z',
           updated_at: '2026-12-24T17:10:00.000Z',
+        },
+      ]
+    : [];
+  let diaryPin: string | null = null;
+  let referralCount = showcase ? 2 : 0;
+  let proDaysLeft = 0;
+  let challenges: ChallengeView[] = showcase
+    ? [
+        {
+          id: '00000000-0000-4000-8000-000000000801',
+          code: 'SUV30K',
+          title: '30 kun 2 litr suv ichish',
+          target_days: 30,
+          unit: 'kun',
+          daily_target: 1,
+          start_date: '2026-12-10',
+          end_date: '2027-01-08',
+          status: 'active',
+          my_done_today: false,
+          my_completed_days: 12,
+          my_streak_days: 6,
+          invite_url: 'https://t.me/GoalyAIBot?start=chal_SUV30K',
+          created_at: '2026-12-10T05:00:00.000Z',
+          members: [
+            {
+              user_id: SYNTHETIC_USER.id,
+              display_name: 'Abbos Akbaraliyev',
+              is_me: true,
+              completed_days: 12,
+              streak_days: 6,
+              done_today: false,
+              can_nudge: false,
+              joined_at: '2026-12-10T05:00:00.000Z',
+            },
+            {
+              user_id: '00000000-0000-4000-8000-000000000099',
+              display_name: 'Sardor',
+              is_me: false,
+              completed_days: 11,
+              streak_days: 5,
+              done_today: false,
+              can_nudge: true,
+              joined_at: '2026-12-10T06:00:00.000Z',
+            },
+            {
+              user_id: '00000000-0000-4000-8000-000000000098',
+              display_name: 'Madina',
+              is_me: false,
+              completed_days: 14,
+              streak_days: 9,
+              done_today: true,
+              can_nudge: false,
+              joined_at: '2026-12-10T07:00:00.000Z',
+            },
+          ],
         },
       ]
     : [];
@@ -1141,6 +1201,197 @@ export function createMockAdapter(options: MockAdapterOptions = {}): EndpointTra
           deleted: true,
           stats: computeMockDiaryStats(),
         } as unknown as EndpointResult<Name>;
+      }
+
+      if (name === 'setDiaryPin') {
+        const payload = input as EndpointInput<'setDiaryPin'>;
+        if (diaryPin && payload.current_pin !== diaryPin) {
+          throw createEndpointClientError('endpoint', 'Joriy PIN-kod noto‘g‘ri.', {
+            type: 'ENDPOINT_ERROR',
+            code: 'INVALID_PIN',
+          });
+        }
+        diaryPin = payload.pin;
+        currentUser = { ...currentUser, has_diary_pin: true };
+        return { has_diary_pin: true } as unknown as EndpointResult<Name>;
+      }
+
+      if (name === 'verifyDiaryPin') {
+        const payload = input as EndpointInput<'verifyDiaryPin'>;
+        if (diaryPin && payload.pin !== diaryPin) {
+          throw createEndpointClientError('endpoint', 'PIN-kod noto‘g‘ri. Qayta urinib ko‘ring.', {
+            type: 'ENDPOINT_ERROR',
+            code: 'INVALID_PIN',
+          });
+        }
+        return { unlocked: true } as unknown as EndpointResult<Name>;
+      }
+
+      if (name === 'removeDiaryPin') {
+        const payload = input as EndpointInput<'removeDiaryPin'>;
+        if (diaryPin && payload.current_pin !== diaryPin) {
+          throw createEndpointClientError('endpoint', 'Joriy PIN-kod noto‘g‘ri.', {
+            type: 'ENDPOINT_ERROR',
+            code: 'INVALID_PIN',
+          });
+        }
+        diaryPin = null;
+        currentUser = { ...currentUser, has_diary_pin: false };
+        return { has_diary_pin: false } as unknown as EndpointResult<Name>;
+      }
+
+      if (name === 'getGrowthSummary') {
+        const proUntil =
+          proDaysLeft > 0 ? new Date(Date.now() + proDaysLeft * 86_400_000).toISOString() : null;
+        return {
+          referral_code: currentUser.referral_code ?? 'GOADEMO1',
+          referral_count: referralCount,
+          friends_for_pro_month: 3,
+          pro_days_per_friend: 10,
+          is_pro: proDaysLeft > 0,
+          pro_until: proUntil,
+          pro_days_left: proDaysLeft,
+          bot_username: 'GoalyAIBot',
+          invite_url: `https://t.me/GoalyAIBot?start=ref_${currentUser.referral_code ?? 'GOADEMO1'}`,
+        } as unknown as EndpointResult<Name>;
+      }
+
+      if (name === 'claimReferral') {
+        proDaysLeft += 3;
+        referralCount += 1;
+        const proUntil = new Date(Date.now() + proDaysLeft * 86_400_000).toISOString();
+        currentUser = { ...currentUser, is_pro: true, pro_until: proUntil };
+        return {
+          claimed: true,
+          pro_days_awarded: 3,
+          message: 'Tabriklaymiz! Sizga +3 kun GOALY PRO sovg‘a qilindi!',
+          summary: {
+            referral_code: currentUser.referral_code ?? 'GOADEMO1',
+            referral_count: referralCount,
+            friends_for_pro_month: 3,
+            pro_days_per_friend: 10,
+            is_pro: true,
+            pro_until: proUntil,
+            pro_days_left: proDaysLeft,
+            bot_username: 'GoalyAIBot',
+            invite_url: `https://t.me/GoalyAIBot?start=ref_${currentUser.referral_code ?? 'GOADEMO1'}`,
+          },
+        } as unknown as EndpointResult<Name>;
+      }
+
+      if (name === 'listChallenges') {
+        return { items: challenges, bot_username: 'GoalyAIBot' } as unknown as EndpointResult<Name>;
+      }
+
+      if (name === 'createChallenge') {
+        const payload = input as EndpointInput<'createChallenge'>;
+        const code = `CH${String(++nextId).slice(-4)}`;
+        const ch: ChallengeView = {
+          id: `00000000-0000-4000-8000-${String(nextId).padStart(12, '0')}`,
+          code,
+          title: payload.title.trim(),
+          target_days: payload.target_days ?? 21,
+          unit: payload.unit ?? 'kun',
+          daily_target: payload.daily_target ?? 1,
+          start_date: todayDate,
+          end_date: todayDate,
+          status: 'active',
+          my_done_today: false,
+          my_completed_days: 0,
+          my_streak_days: 0,
+          invite_url: `https://t.me/GoalyAIBot?start=chal_${code}`,
+          created_at: new Date().toISOString(),
+          members: [
+            {
+              user_id: currentUser.id,
+              display_name: currentUser.full_name || currentUser.first_name,
+              is_me: true,
+              completed_days: 0,
+              streak_days: 0,
+              done_today: false,
+              can_nudge: false,
+              joined_at: new Date().toISOString(),
+            },
+          ],
+        };
+        challenges = [ch, ...challenges];
+        return { challenge: ch } as unknown as EndpointResult<Name>;
+      }
+
+      if (name === 'joinChallenge') {
+        const { code } = input as EndpointInput<'joinChallenge'>;
+        const found = challenges.find((c) => c.code.toUpperCase() === code.trim().toUpperCase());
+        if (!found) {
+          throw createEndpointClientError('endpoint', 'Bunday kodli Challenge topilmadi.', {
+            type: 'ENDPOINT_ERROR',
+            code: 'NOT_FOUND',
+          });
+        }
+        return { challenge: found } as unknown as EndpointResult<Name>;
+      }
+
+      if (name === 'checkInChallenge') {
+        const { challenge_id } = input as EndpointInput<'checkInChallenge'>;
+        let updated: ChallengeView | undefined;
+        challenges = challenges.map((ch) => {
+          if (ch.id !== challenge_id) return ch;
+          if (ch.my_done_today) {
+            updated = ch;
+            return ch;
+          }
+          updated = {
+            ...ch,
+            my_done_today: true,
+            my_completed_days: ch.my_completed_days + 1,
+            my_streak_days: ch.my_streak_days + 1,
+            members: ch.members.map((m) =>
+              m.is_me
+                ? {
+                    ...m,
+                    done_today: true,
+                    completed_days: m.completed_days + 1,
+                    streak_days: m.streak_days + 1,
+                  }
+                : m,
+            ),
+          };
+          return updated;
+        });
+        if (!updated) {
+          throw createEndpointClientError('endpoint', 'Challenge topilmadi.', {
+            type: 'ENDPOINT_ERROR',
+            code: 'NOT_FOUND',
+          });
+        }
+        return { challenge: updated } as unknown as EndpointResult<Name>;
+      }
+
+      if (name === 'nudgeChallenge') {
+        const { challenge_id, target_user_id } = input as EndpointInput<'nudgeChallenge'>;
+        let targetName = 'Do‘stingiz';
+        challenges = challenges.map((ch) =>
+          ch.id !== challenge_id
+            ? ch
+            : {
+                ...ch,
+                members: ch.members.map((m) => {
+                  if (m.user_id !== target_user_id) return m;
+                  targetName = m.display_name;
+                  return { ...m, can_nudge: false };
+                }),
+              },
+        );
+        return {
+          sent: true,
+          delivered_via_telegram: true,
+          message: `${targetName}ga Telegramda turtki yuborildi 👋`,
+        } as unknown as EndpointResult<Name>;
+      }
+
+      if (name === 'leaveChallenge') {
+        const { challenge_id } = input as EndpointInput<'leaveChallenge'>;
+        challenges = challenges.filter((c) => c.id !== challenge_id);
+        return { id: challenge_id, left: true } as unknown as EndpointResult<Name>;
       }
 
       throw createEndpointClientError('unknown', `Unknown mock endpoint: ${String(name)}.`);

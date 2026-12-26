@@ -6,14 +6,20 @@ import type {
   aiGoalInterviewRequestSchema,
   aiPlannedMilestoneSchema,
   aiPlannedTaskSchema,
+  claimReferralSchema,
+  createChallengeSchema,
   createCheckInRequestSchema,
   createGoalSchema,
   createMilestoneSchema,
   createTaskSchema,
   customPlanSchema,
+  joinChallengeSchema,
   listDiaryEntriesQuerySchema,
   listGoalsQuerySchema,
+  nudgeChallengeSchema,
+  removeDiaryPinSchema,
   resolvedCheckInInputSchema,
+  setDiaryPinSchema,
   statsOverviewQuerySchema,
   telegramAuthRequestSchema,
   todayTasksQuerySchema,
@@ -23,6 +29,7 @@ import type {
   updateTaskSchema,
   updateUserSettingsSchema,
   upsertDiaryEntrySchema,
+  verifyDiaryPinSchema,
 } from '../schemas/index.js';
 import type { CheckIn, DiaryEntry, DiaryMood, Goal, Milestone, PaceStatus, Task, UserPublic } from './domain.js';
 
@@ -287,4 +294,93 @@ export interface DeleteDiaryEntryResponse {
   id: string;
   deleted: true;
   stats: DiaryStatsSummary;
+}
+
+// Diary PIN Lock contracts
+export type SetDiaryPinRequest = z.infer<typeof setDiaryPinSchema>;
+export type VerifyDiaryPinRequest = z.infer<typeof verifyDiaryPinSchema>;
+export type RemoveDiaryPinRequest = z.infer<typeof removeDiaryPinSchema>;
+
+export interface DiaryPinStatusResponse {
+  has_diary_pin: boolean;
+}
+
+export interface VerifyDiaryPinResponse {
+  unlocked: boolean;
+}
+
+// Viral Buddy Challenges contracts
+export type CreateChallengeRequest = z.input<typeof createChallengeSchema>;
+export type JoinChallengeRequest = z.input<typeof joinChallengeSchema>;
+export type NudgeChallengeRequest = z.infer<typeof nudgeChallengeSchema>;
+
+export interface ChallengeMemberView {
+  user_id: string;
+  display_name: string;
+  is_me: boolean;
+  completed_days: number;
+  streak_days: number;
+  done_today: boolean;
+  can_nudge: boolean;
+  joined_at: string;
+}
+
+export interface ChallengeView {
+  id: string;
+  code: string;
+  title: string;
+  target_days: number;
+  unit: string;
+  daily_target: number;
+  start_date: string;
+  end_date: string;
+  status: 'active' | 'completed';
+  my_done_today: boolean;
+  my_completed_days: number;
+  my_streak_days: number;
+  members: ChallengeMemberView[];
+  invite_url: string | null;
+  created_at: string;
+}
+
+export interface ListChallengesResponse {
+  items: ChallengeView[];
+  bot_username: string | null;
+}
+
+export interface MutateChallengeResponse {
+  challenge: ChallengeView;
+}
+
+export interface NudgeChallengeResponse {
+  sent: boolean;
+  delivered_via_telegram: boolean;
+  message: string;
+}
+
+export interface LeaveChallengeResponse {
+  id: string;
+  left: true;
+}
+
+// Referral & GOALY PRO contracts
+export type ClaimReferralRequest = z.input<typeof claimReferralSchema>;
+
+export interface GrowthSummaryResponse {
+  referral_code: string;
+  referral_count: number;
+  friends_for_pro_month: number;
+  pro_days_per_friend: number;
+  is_pro: boolean;
+  pro_until: string | null;
+  pro_days_left: number;
+  bot_username: string | null;
+  invite_url: string | null;
+}
+
+export interface ClaimReferralResponse {
+  claimed: boolean;
+  pro_days_awarded: number;
+  message: string;
+  summary: GrowthSummaryResponse;
 }

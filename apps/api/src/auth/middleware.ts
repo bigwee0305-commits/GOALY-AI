@@ -6,6 +6,8 @@ import type { AppEnv } from '../env.js';
 import { verifyAccessToken } from './jwt.js';
 
 export function toPublicUser(row: D1Row): UserPublic {
+  const proUntil = row.pro_until == null ? null : String(row.pro_until);
+  const isPro = proUntil !== null && Date.parse(proUntil) > Date.now();
   return {
     id: String(row.id),
     telegram_id: Number(row.telegram_id),
@@ -15,6 +17,10 @@ export function toPublicUser(row: D1Row): UserPublic {
     gender: row.gender === 'male' || row.gender === 'female' ? row.gender : null,
     weight_kg: row.weight_kg == null ? null : Number(row.weight_kg),
     onboarding_completed: Boolean(row.onboarding_completed),
+    has_diary_pin: Boolean(row.diary_pin_hash),
+    referral_code: row.referral_code == null ? null : String(row.referral_code),
+    pro_until: proUntil,
+    is_pro: isPro,
     username: row.username == null ? null : String(row.username),
     language_code: String(row.language_code),
     timezone: String(row.timezone),

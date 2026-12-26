@@ -3,11 +3,24 @@ import type {
   AiCoachResponse,
   AiGoalInterviewRequest,
   AiGoalInterviewResponse,
+  ClaimReferralRequest,
+  ClaimReferralResponse,
+  CreateChallengeRequest,
   DeleteDiaryEntryResponse,
+  DiaryPinStatusResponse,
+  GrowthSummaryResponse,
+  JoinChallengeRequest,
+  LeaveChallengeResponse,
+  ListChallengesResponse,
   ListDiaryEntriesQuery,
   ListDiaryEntriesResponse,
   ListGoalsQuery,
   ListGoalsResponse,
+  MutateChallengeResponse,
+  NudgeChallengeRequest,
+  NudgeChallengeResponse,
+  RemoveDiaryPinRequest,
+  SetDiaryPinRequest,
   CreateGoalInput,
   CreateGoalResponse,
   CreateCheckInInput,
@@ -25,6 +38,8 @@ import type {
   UserPublic,
   UpdateUserSettingsRequest,
   UpdateUserSettingsResponse,
+  VerifyDiaryPinRequest,
+  VerifyDiaryPinResponse,
 } from '@goaly/shared';
 
 export const ENDPOINT_NAMES = {
@@ -43,6 +58,17 @@ export const ENDPOINT_NAMES = {
   listDiaryEntries: 'listDiaryEntries',
   upsertDiaryEntry: 'upsertDiaryEntry',
   deleteDiaryEntry: 'deleteDiaryEntry',
+  setDiaryPin: 'setDiaryPin',
+  verifyDiaryPin: 'verifyDiaryPin',
+  removeDiaryPin: 'removeDiaryPin',
+  getGrowthSummary: 'getGrowthSummary',
+  claimReferral: 'claimReferral',
+  listChallenges: 'listChallenges',
+  createChallenge: 'createChallenge',
+  joinChallenge: 'joinChallenge',
+  checkInChallenge: 'checkInChallenge',
+  nudgeChallenge: 'nudgeChallenge',
+  leaveChallenge: 'leaveChallenge',
 } as const;
 
 export interface GetProfileResponse {
@@ -65,6 +91,17 @@ export interface EndpointInputMap {
   listDiaryEntries: ListDiaryEntriesQuery;
   upsertDiaryEntry: UpsertDiaryEntryInput;
   deleteDiaryEntry: { entry_id: string };
+  setDiaryPin: SetDiaryPinRequest;
+  verifyDiaryPin: VerifyDiaryPinRequest;
+  removeDiaryPin: RemoveDiaryPinRequest;
+  getGrowthSummary: Record<string, never>;
+  claimReferral: ClaimReferralRequest;
+  listChallenges: Record<string, never>;
+  createChallenge: CreateChallengeRequest;
+  joinChallenge: JoinChallengeRequest;
+  checkInChallenge: { challenge_id: string };
+  nudgeChallenge: { challenge_id: string } & NudgeChallengeRequest;
+  leaveChallenge: { challenge_id: string };
 }
 
 export interface EndpointResultMap {
@@ -83,6 +120,17 @@ export interface EndpointResultMap {
   listDiaryEntries: ListDiaryEntriesResponse;
   upsertDiaryEntry: UpsertDiaryEntryResponse;
   deleteDiaryEntry: DeleteDiaryEntryResponse;
+  setDiaryPin: DiaryPinStatusResponse;
+  verifyDiaryPin: VerifyDiaryPinResponse;
+  removeDiaryPin: DiaryPinStatusResponse;
+  getGrowthSummary: GrowthSummaryResponse;
+  claimReferral: ClaimReferralResponse;
+  listChallenges: ListChallengesResponse;
+  createChallenge: MutateChallengeResponse;
+  joinChallenge: MutateChallengeResponse;
+  checkInChallenge: MutateChallengeResponse;
+  nudgeChallenge: NudgeChallengeResponse;
+  leaveChallenge: LeaveChallengeResponse;
 }
 
 export type EndpointName = keyof EndpointInputMap;

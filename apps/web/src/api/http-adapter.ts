@@ -119,6 +119,44 @@ function routeForEndpoint<Name extends EndpointName>(
         path: `/api/v1/diary/${encodeURIComponent(entry_id)}`,
       };
     }
+    case 'setDiaryPin':
+      return { method: 'POST', path: '/api/v1/diary/pin', body: input };
+    case 'verifyDiaryPin':
+      return { method: 'POST', path: '/api/v1/diary/pin/verify', body: input };
+    case 'removeDiaryPin':
+      return { method: 'POST', path: '/api/v1/diary/pin/remove', body: input };
+    case 'getGrowthSummary':
+      return { method: 'GET', path: '/api/v1/growth/summary' };
+    case 'claimReferral':
+      return { method: 'POST', path: '/api/v1/growth/claim-referral', body: input };
+    case 'listChallenges':
+      return { method: 'GET', path: '/api/v1/challenges' };
+    case 'createChallenge':
+      return { method: 'POST', path: '/api/v1/challenges', body: input };
+    case 'joinChallenge':
+      return { method: 'POST', path: '/api/v1/challenges/join', body: input };
+    case 'checkInChallenge': {
+      const { challenge_id } = input as EndpointInput<'checkInChallenge'>;
+      return {
+        method: 'POST',
+        path: `/api/v1/challenges/${encodeURIComponent(challenge_id)}/check-in`,
+      };
+    }
+    case 'nudgeChallenge': {
+      const { challenge_id, ...payload } = input as EndpointInput<'nudgeChallenge'>;
+      return {
+        method: 'POST',
+        path: `/api/v1/challenges/${encodeURIComponent(challenge_id)}/nudge`,
+        body: payload,
+      };
+    }
+    case 'leaveChallenge': {
+      const { challenge_id } = input as EndpointInput<'leaveChallenge'>;
+      return {
+        method: 'DELETE',
+        path: `/api/v1/challenges/${encodeURIComponent(challenge_id)}`,
+      };
+    }
   }
 }
 

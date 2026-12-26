@@ -26,6 +26,7 @@ import {
   UZBEK_MONTHS_SHORT,
 } from '../catalog/plan-catalog.js';
 import { AiGoalInterviewSheet } from '../components/AiGoalInterviewSheet.js';
+import { ChallengesSection } from '../components/ChallengesSection.js';
 import { GoalVisualWidget } from '../components/GoalVisualWidget.js';
 import { CheckCircleIcon, GoalCategoryIcon, PlusIcon, SparklesIcon, TargetIcon } from '../components/icons.js';
 import { PlanCatalogSheet } from '../components/PlanCatalogSheet.js';
@@ -62,6 +63,7 @@ import {
 export type GoalsInitialIntent =
   | { kind: 'create' }
   | { kind: 'ai-create' }
+  | { kind: 'challenges' }
   | { kind: 'detail'; goalId: string };
 
 const PRIORITY_LABELS: Record<GoalPriority, string> = {
@@ -991,6 +993,7 @@ export function GoalsScreen({
 }) {
   const { showToast } = useToast();
   const [goals, setGoals] = useState<GoalSummary[]>([]);
+  const [sectionTab, setSectionTab] = useState<'plans' | 'challenges'>('plans');
   const [todayIsoDate, setTodayIsoDate] = useState(() => localToday(timezone));
   const [filter, setFilter] = useState<FilterTab>('all');
   const [horizonFilter, setHorizonFilter] = useState<GoalHorizon | 'all'>('all');
@@ -1074,14 +1077,20 @@ export function GoalsScreen({
   useEffect(() => {
     if (!initialIntent) return;
     if (initialIntent.kind === 'create') {
+      setSectionTab('plans');
       setFormMode('create');
       setSuccess('');
       onIntentConsumed?.();
     } else if (initialIntent.kind === 'ai-create') {
+      setSectionTab('plans');
       setAiInterviewOpen(true);
       setSuccess('');
       onIntentConsumed?.();
+    } else if (initialIntent.kind === 'challenges') {
+      setSectionTab('challenges');
+      onIntentConsumed?.();
     } else if (initialIntent.kind === 'detail') {
+      setSectionTab('plans');
       void openDetail(initialIntent.goalId);
       onIntentConsumed?.();
     }
@@ -1274,6 +1283,38 @@ export function GoalsScreen({
         </div>
       </section>
 
+      {/* Top Section Switcher: My Plans vs Buddy Challenges */}
+      <div className="goaly-pills-bar" role="tablist" aria-label="Maqsadlar bo‘limi">
+        <button
+          aria-selected={sectionTab === 'plans'}
+          className={`goaly-pill-tab flex-1 ${sectionTab === 'plans' ? 'active' : ''}`}
+          onClick={() => {
+            hapticSelection();
+            setSectionTab('plans');
+          }}
+          role="tab"
+          type="button"
+        >
+          🎯 Rejalarim ({goals.length})
+        </button>
+        <button
+          aria-selected={sectionTab === 'challenges'}
+          className={`goaly-pill-tab flex-1 ${sectionTab === 'challenges' ? 'active' : ''}`}
+          onClick={() => {
+            hapticSelection();
+            setSectionTab('challenges');
+          }}
+          role="tab"
+          type="button"
+        >
+          🤝 Do‘stlar bilan Challenge
+        </button>
+      </div>
+
+      {sectionTab === 'challenges' ? (
+        <ChallengesSection />
+      ) : (
+        <>
       {/* 5 Horizon Filter Tabs */}
       <div aria-label="Muddat darajasi filtri" className="goaly-pills-bar" role="group">
         <button
@@ -1457,6 +1498,8 @@ export function GoalsScreen({
             </div>
           ))}
         </div>
+      )}
+        </>
       )}
 
       {catalogOpen && (
