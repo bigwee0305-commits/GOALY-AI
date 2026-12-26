@@ -4,6 +4,7 @@ import { cors } from 'hono/cors';
 import type { AppEnv } from './env.js';
 import { aiRoutes } from './routes/ai.js';
 import { authRoutes } from './routes/auth.js';
+import { billingRoutes } from './routes/billing.js';
 import { checkInRoutes } from './routes/check-ins.js';
 import { diaryRoutes } from './routes/diary.js';
 import { goalRoutes } from './routes/goals.js';
@@ -46,6 +47,7 @@ app.route('/api/v1', checkInRoutes);
 app.route('/api/v1', statsRoutes);
 app.route('/api/v1', diaryRoutes);
 app.route('/api/v1', growthRoutes);
+app.route('/api/v1', billingRoutes);
 app.route('/api/v1', aiRoutes);
 app.route('/api/v1', telegramWebhookRoutes);
 

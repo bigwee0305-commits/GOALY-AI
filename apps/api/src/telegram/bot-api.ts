@@ -20,6 +20,19 @@ export interface TelegramBotApi {
   }): Promise<boolean>;
   setMyCommands(commands: ReadonlyArray<{ command: string; description: string }>): Promise<boolean>;
   setChatMenuButton(menuButton: Record<string, unknown>): Promise<boolean>;
+  createInvoiceLink?(params: {
+    title: string;
+    description: string;
+    payload: string;
+    currency: string;
+    prices: ReadonlyArray<{ label: string; amount: number }>;
+    provider_token?: string;
+  }): Promise<string>;
+  answerPreCheckoutQuery?(params: {
+    pre_checkout_query_id: string;
+    ok: boolean;
+    error_message?: string;
+  }): Promise<boolean>;
 }
 
 export class WorkerTelegramApiError extends Error {
@@ -111,6 +124,19 @@ export function createWorkerTelegramApi(
     },
     setChatMenuButton(menuButton) {
       return call<boolean>('setChatMenuButton', { menu_button: menuButton });
+    },
+    createInvoiceLink(params) {
+      return call<string>('createInvoiceLink', {
+        title: params.title,
+        description: params.description,
+        payload: params.payload,
+        currency: params.currency,
+        prices: params.prices,
+        provider_token: params.provider_token ?? '',
+      });
+    },
+    answerPreCheckoutQuery(params) {
+      return call<boolean>('answerPreCheckoutQuery', params);
     },
   };
 }

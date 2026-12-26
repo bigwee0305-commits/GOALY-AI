@@ -11,8 +11,10 @@ import { createGeminiClient, type GeminiClient } from '../ai/gemini-client.js';
 import { runGoalInterview } from '../ai/goal-interview.js';
 import { requireAuth } from '../auth/middleware.js';
 import { getD1Database } from '../db/d1.js';
+import { createBillingRepository } from '../db/repositories.js';
 import { getLocalDate } from '../domain/timezone.js';
 import type { AppBindings, AppEnv } from '../env.js';
+import { FREE_MAX_DAILY_AI_REQUESTS } from './billing.js';
 import { apiError, parseJsonBody, zodDetails } from './http-helpers.js';
 
 export const aiRoutes = new Hono<AppEnv>();
@@ -45,7 +47,23 @@ aiRoutes.post('/ai/goal-interview', async (c) => {
   }
 
   const user = c.get('authUser');
-  const todayDate = getLocalDate(new Date(), user.timezone);
+  const db = getD1Database(c.env);
+  const now = new Date();
+  const todayDate = getLocalDate(now, user.timezone);
+  const billingRepo = createBillingRepository(db);
+
+  if (!user.is_pro) {
+    const used = await billingRepo.getAiUsageToday(user.id, todayDate);
+    if (used >= FREE_MAX_DAILY_AI_REQUESTS) {
+      return apiError(
+        c,
+        403,
+        'PRO_REQUIRED',
+        `Bepul tarifda kuniga ${FREE_MAX_DAILY_AI_REQUESTS} ta AI so‘rov mavjud. Cheksiz Gemini AI uchun GOALY PRO’ga o‘ting!`,
+      );
+    }
+  }
+
   const geminiClient = resolveGeminiClient(c.env);
 
   const data = await runGoalInterview({
@@ -54,6 +72,8 @@ aiRoutes.post('/ai/goal-interview', async (c) => {
     languageCode: user.language_code,
     geminiClient,
   });
+
+  await billingRepo.incrementAiUsageToday(user.id, todayDate, now.toISOString());
 
   const response: ApiSuccessResponse<AiGoalInterviewResponse> = {
     ok: true,
@@ -84,6 +104,22 @@ aiRoutes.post('/ai/coach', async (c) => {
 
   const user = c.get('authUser');
   const db = getD1Database(c.env);
+  const now = new Date();
+  const todayDate = getLocalDate(now, user.timezone);
+  const billingRepo = createBillingRepository(db);
+
+  if (!user.is_pro) {
+    const used = await billingRepo.getAiUsageToday(user.id, todayDate);
+    if (used >= FREE_MAX_DAILY_AI_REQUESTS) {
+      return apiError(
+        c,
+        403,
+        'PRO_REQUIRED',
+        `Bepul tarifda kuniga ${FREE_MAX_DAILY_AI_REQUESTS} ta AI so‘rov mavjud. Cheksiz Gemini AI murabbiy uchun GOALY PRO’ga o‘ting!`,
+      );
+    }
+  }
+
   const geminiClient = resolveGeminiClient(c.env);
 
   const data = await generateAiCoachAdvice({
@@ -92,6 +128,8 @@ aiRoutes.post('/ai/coach', async (c) => {
     focus: parsed.data.focus,
     geminiClient,
   });
+
+  await billingRepo.incrementAiUsageToday(user.id, todayDate, now.toISOString());
 
   const response: ApiSuccessResponse<AiCoachResponse> = {
     ok: true,

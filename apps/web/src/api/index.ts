@@ -65,4 +65,7 @@ export const api = {
     }),
   leaveChallenge: (challengeId: string) =>
     call(ENDPOINT_NAMES.leaveChallenge, { challenge_id: challengeId }),
+  getBillingPlans: () => call(ENDPOINT_NAMES.getBillingPlans, {}),
+  createStarsInvoice: (input: EndpointInput<'createStarsInvoice'>) =>
+    call(ENDPOINT_NAMES.createStarsInvoice, input),
 };

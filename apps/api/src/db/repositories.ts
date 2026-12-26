@@ -128,6 +128,11 @@ export function createUserRepository(db: D1Database) {
       await run(db, 'UPDATE users SET pro_until=?,updated_at=? WHERE id=?', [nextIso, now, id]);
       return this.findById(id);
     },
+    async revokePro(id: string, now: string) {
+      await ensureUserProfileColumns(db);
+      await run(db, 'UPDATE users SET pro_until=NULL,updated_at=? WHERE id=?', [now, id]);
+      return this.findById(id);
+    },
     async listReminderEnabledUsers({limit=200,offset=0}: {limit?:number;offset?:number}={}) { return decoded(await all(db,'SELECT * FROM users WHERE reminder_enabled=1 ORDER BY created_at,id LIMIT ? OFFSET ?',[limit,offset]),userRow); },
     async listWeeklySummaryEnabledUsers({limit=200,offset=0}: {limit?:number;offset?:number}={}) { return decoded(await all(db,'SELECT * FROM users WHERE weekly_summary_enabled=1 ORDER BY created_at,id LIMIT ? OFFSET ?',[limit,offset]),userRow); },
   };
@@ -615,6 +620,162 @@ export function createChallengeRepository(db: D1Database) {
         [challengeId, userId],
       );
       return deleted !== null;
+    },
+  };
+}
+
+const migratedBillingDbs = new WeakSet<D1Database>();
+
+async function ensureBillingTables(db: D1Database): Promise<void> {
+  if (migratedBillingDbs.has(db)) return;
+  await ensureUserProfileColumns(db);
+  await run(
+    db,
+    `CREATE TABLE IF NOT EXISTS payments (
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL,
+      provider TEXT NOT NULL,
+      plan_id TEXT NOT NULL,
+      currency TEXT NOT NULL,
+      amount INTEGER NOT NULL DEFAULT 0,
+      days_granted INTEGER NOT NULL DEFAULT 30,
+      telegram_payment_charge_id TEXT UNIQUE,
+      invoice_payload TEXT,
+      created_at TEXT NOT NULL
+    )`,
+  );
+  await run(
+    db,
+    'CREATE INDEX IF NOT EXISTS idx_payments_user ON payments (user_id, created_at DESC)',
+  );
+  await run(
+    db,
+    `CREATE TABLE IF NOT EXISTS ai_usage_daily (
+      user_id TEXT NOT NULL,
+      usage_date TEXT NOT NULL,
+      request_count INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, usage_date)
+    )`,
+  );
+  migratedBillingDbs.add(db);
+}
+
+export function createBillingRepository(db: D1Database) {
+  return {
+    async recordPaymentIdempotent(input: {
+      id: string;
+      userId: string;
+      provider: 'telegram_stars' | 'manual_admin';
+      planId: string;
+      currency: string;
+      amount: number;
+      daysGranted: number;
+      telegramChargeId: string | null;
+      invoicePayload: string | null;
+      now: string;
+    }): Promise<boolean> {
+      await ensureBillingTables(db);
+      const row = await first(
+        db,
+        `INSERT INTO payments(id,user_id,provider,plan_id,currency,amount,days_granted,telegram_payment_charge_id,invoice_payload,created_at)
+         VALUES(?,?,?,?,?,?,?,?,?,?)
+         ON CONFLICT(telegram_payment_charge_id) DO NOTHING RETURNING id`,
+        [
+          input.id,
+          input.userId,
+          input.provider,
+          input.planId,
+          input.currency,
+          input.amount,
+          input.daysGranted,
+          input.telegramChargeId,
+          input.invoicePayload,
+          input.now,
+        ],
+      );
+      return row !== null;
+    },
+    async getAiUsageToday(userId: string, usageDate: string): Promise<number> {
+      await ensureBillingTables(db);
+      const row = await first<{ request_count: number }>(
+        db,
+        'SELECT request_count FROM ai_usage_daily WHERE user_id=? AND usage_date=?',
+        [userId, usageDate],
+      );
+      return Number(row?.request_count ?? 0);
+    },
+    async incrementAiUsageToday(userId: string, usageDate: string, now: string): Promise<number> {
+      await ensureBillingTables(db);
+      await run(
+        db,
+        `INSERT INTO ai_usage_daily(user_id,usage_date,request_count,updated_at)
+         VALUES(?,?,1,?)
+         ON CONFLICT(user_id,usage_date) DO UPDATE SET
+           request_count=request_count+1,
+           updated_at=excluded.updated_at`,
+        [userId, usageDate, now],
+      );
+      return this.getAiUsageToday(userId, usageDate);
+    },
+    async getAdminDashboardStats(todayDate: string, nowIso: string) {
+      await ensureBillingTables(db);
+      await ensureDiaryTable(db);
+      await ensureGrowthTables(db);
+
+      const [
+        totalUsersRow,
+        newTodayRow,
+        proUsersRow,
+        dauRow,
+        activeGoalsRow,
+        diaryRowCount,
+        challengesRow,
+        referralsRow,
+        paymentsRow,
+        topGoalsRows,
+      ] = await Promise.all([
+        first<{ cnt: number }>(db, 'SELECT COUNT(*) AS cnt FROM users'),
+        first<{ cnt: number }>(db, 'SELECT COUNT(*) AS cnt FROM users WHERE substr(created_at,1,10)=?', [todayDate]),
+        first<{ cnt: number }>(db, 'SELECT COUNT(*) AS cnt FROM users WHERE pro_until IS NOT NULL AND pro_until>?', [nowIso]),
+        first<{ cnt: number }>(
+          db,
+          `SELECT COUNT(DISTINCT uid) AS cnt FROM (
+             SELECT user_id AS uid FROM check_ins WHERE occurred_on=? AND voided_at IS NULL
+             UNION
+             SELECT user_id AS uid FROM diary_entries WHERE entry_date=?
+             UNION
+             SELECT user_id AS uid FROM challenge_members WHERE last_completed_date=?
+           )`,
+          [todayDate, todayDate, todayDate],
+        ),
+        first<{ cnt: number }>(db, "SELECT COUNT(*) AS cnt FROM goals WHERE status='active' AND deleted_at IS NULL"),
+        first<{ cnt: number }>(db, 'SELECT COUNT(*) AS cnt FROM diary_entries'),
+        first<{ cnt: number }>(db, 'SELECT COUNT(*) AS cnt FROM challenges'),
+        first<{ cnt: number }>(db, 'SELECT COUNT(*) AS cnt FROM referrals'),
+        first<{ cnt: number; stars: number }>(
+          db,
+          "SELECT COUNT(*) AS cnt, COALESCE(SUM(CASE WHEN currency='XTR' THEN amount ELSE 0 END),0) AS stars FROM payments",
+        ),
+        all<{ title: string; cnt: number }>(
+          db,
+          "SELECT title, COUNT(*) AS cnt FROM goals WHERE deleted_at IS NULL GROUP BY title ORDER BY cnt DESC LIMIT 5",
+        ),
+      ]);
+
+      return {
+        total_users: Number(totalUsersRow?.cnt ?? 0),
+        new_today: Number(newTodayRow?.cnt ?? 0),
+        pro_users: Number(proUsersRow?.cnt ?? 0),
+        dau_today: Number(dauRow?.cnt ?? 0),
+        active_goals: Number(activeGoalsRow?.cnt ?? 0),
+        diary_entries: Number(diaryRowCount?.cnt ?? 0),
+        challenges: Number(challengesRow?.cnt ?? 0),
+        referrals: Number(referralsRow?.cnt ?? 0),
+        payments_count: Number(paymentsRow?.cnt ?? 0),
+        total_stars: Number(paymentsRow?.stars ?? 0),
+        top_goals: topGoalsRows.map((r) => ({ title: String(r.title), count: Number(r.cnt) })),
+      };
     },
   };
 }

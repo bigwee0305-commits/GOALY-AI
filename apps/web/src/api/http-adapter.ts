@@ -157,6 +157,10 @@ function routeForEndpoint<Name extends EndpointName>(
         path: `/api/v1/challenges/${encodeURIComponent(challenge_id)}`,
       };
     }
+    case 'getBillingPlans':
+      return { method: 'GET', path: '/api/v1/billing/plans' };
+    case 'createStarsInvoice':
+      return { method: 'POST', path: '/api/v1/billing/stars-invoice', body: input };
   }
 }
 

@@ -11,12 +11,14 @@ import type {
   createCheckInRequestSchema,
   createGoalSchema,
   createMilestoneSchema,
+  createStarsInvoiceSchema,
   createTaskSchema,
   customPlanSchema,
   joinChallengeSchema,
   listDiaryEntriesQuerySchema,
   listGoalsQuerySchema,
   nudgeChallengeSchema,
+  proPlanIdSchema,
   removeDiaryPinSchema,
   resolvedCheckInInputSchema,
   setDiaryPinSchema,
@@ -383,4 +385,41 @@ export interface ClaimReferralResponse {
   pro_days_awarded: number;
   message: string;
   summary: GrowthSummaryResponse;
+}
+
+// Billing & GOALY PRO contracts
+export type ProPlanId = z.infer<typeof proPlanIdSchema>;
+export type CreateStarsInvoiceRequest = z.infer<typeof createStarsInvoiceSchema>;
+
+export interface ProPlanOption {
+  id: ProPlanId;
+  title: string;
+  duration_days: number;
+  stars_price: number;
+  uzs_price_label: string;
+  badge: string | null;
+}
+
+export interface BillingPlansResponse {
+  is_pro: boolean;
+  pro_until: string | null;
+  pro_days_left: number;
+  free_limits: {
+    max_active_goals: number;
+    max_daily_ai_requests: number;
+  };
+  usage: {
+    active_goals_count: number;
+    today_ai_requests: number;
+  };
+  stars_enabled: boolean;
+  support_username: string | null;
+  plans: ProPlanOption[];
+}
+
+export interface CreateStarsInvoiceResponse {
+  plan_id: ProPlanId;
+  invoice_url: string;
+  stars_price: number;
+  duration_days: number;
 }

@@ -70,3 +70,12 @@ export const claimReferralSchema = z
     code: inviteCodeSchema,
   })
   .strict();
+
+export const PRO_PLAN_IDS = ['pro_monthly', 'pro_yearly'] as const;
+export const proPlanIdSchema = z.enum(PRO_PLAN_IDS);
+
+export const createStarsInvoiceSchema = z
+  .object({
+    plan_id: proPlanIdSchema,
+  })
+  .strict();

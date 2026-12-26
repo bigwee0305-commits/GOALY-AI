@@ -110,7 +110,7 @@ export async function runBotWebhookSetup(
       body: {
         url: config.webhookUrl,
         secret_token: config.webhookSecret,
-        allowed_updates: ['message', 'callback_query'],
+        allowed_updates: ['message', 'callback_query', 'pre_checkout_query'],
         drop_pending_updates: false,
       },
     },

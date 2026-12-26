@@ -19,6 +19,8 @@ const USER_MESSAGES: Record<string, string> = {
   AUTH_EXPIRED: 'Telegram sessiyasi eskirgan. Ilovani yopib, botdan qayta oching.',
   INVALID_INIT_DATA: 'Telegram autentifikatsiya ma’lumotlari noto‘g‘ri. Ilovani bot orqali qayta oching.',
   FORBIDDEN: 'Bu amalni bajarishga ruxsat yo‘q.',
+  PRO_REQUIRED: 'Bu imkoniyat GOALY PRO tarifida ochiladi. Profil bo‘limidan PRO oling yoki 3 ta do‘st taklif qiling!',
+  INVALID_PIN: 'PIN-kod noto‘g‘ri. Qayta urinib ko‘ring.',
   NOT_FOUND: 'So‘ralgan ma’lumot topilmadi.',
   CONFLICT: 'Ma’lumotlar o‘zgargan. Yangilab, qayta urinib ko‘ring.',
   IDEMPOTENCY_KEY_CONFLICT: 'Bu progress qaydi avval yuborilgan. Ma’lumotlarni yangilab ko‘ring.',

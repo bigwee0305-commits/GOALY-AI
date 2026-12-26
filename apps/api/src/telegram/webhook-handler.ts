@@ -11,6 +11,7 @@ import type { GeminiClient } from '../ai/gemini-client.js';
 import { toPublicUser } from '../auth/middleware.js';
 import type { D1Database, D1Row } from '../db/d1.js';
 import {
+  createBillingRepository,
   createChallengeRepository,
   createCheckInRepository,
   createGoalRepository,
@@ -18,6 +19,7 @@ import {
   createTaskRepository,
   createUserRepository,
 } from '../db/repositories.js';
+import { getProPlan, parseStarsPayload } from '../routes/billing.js';
 import {
   PRO_DAYS_FOR_INVITED_FRIEND,
   PRO_DAYS_PER_FRIEND,
@@ -33,11 +35,24 @@ export interface TelegramUserPayload {
 
 export interface TelegramUpdate {
   update_id?: number;
+  pre_checkout_query?: {
+    id: string;
+    from?: TelegramUserPayload;
+    currency: string;
+    total_amount: number;
+    invoice_payload: string;
+  };
   message?: {
     message_id?: number;
     chat?: { id: number; type?: string };
     from?: TelegramUserPayload;
     text?: string;
+    successful_payment?: {
+      currency: string;
+      total_amount: number;
+      invoice_payload: string;
+      telegram_payment_charge_id: string;
+    };
   };
   callback_query?: {
     id: string;
@@ -50,9 +65,23 @@ export interface TelegramUpdate {
 export interface WebhookHandleResult {
   handled: boolean;
   ignored?: boolean;
-  kind?: 'message' | 'callback_query';
+  kind?: 'message' | 'callback_query' | 'pre_checkout_query';
   action?: string;
   user_id?: string;
+}
+
+function isAdminTelegramId(
+  telegramId: number,
+  rawAdminIds: string | null | undefined,
+): boolean {
+  if (!rawAdminIds) return false;
+  const set = new Set(
+    rawAdminIds
+      .split(/[\s,;]+/)
+      .map((item) => item.trim())
+      .filter((item) => /^\d+$/.test(item)),
+  );
+  return set.has(String(telegramId));
 }
 
 export const WORKER_BOT_COMMANDS = [
@@ -515,20 +544,211 @@ export async function handleTelegramWebhookUpdate(
     botApi: TelegramBotApi;
     miniAppUrl: string | null;
     geminiClient?: GeminiClient | null;
+    adminTelegramIds?: string | null;
     now?: Date;
   },
 ): Promise<WebhookHandleResult> {
   const now = deps.now ?? new Date();
   const nowIso = now.toISOString();
-  const { db, botApi, miniAppUrl, geminiClient = null } = deps;
+  const { db, botApi, miniAppUrl, geminiClient = null, adminTelegramIds = null } = deps;
+
+  // 1. Telegram Stars Pre-Checkout Query (must respond within 10 seconds)
+  if (update.pre_checkout_query?.id) {
+    const pq = update.pre_checkout_query;
+    const parsed = parseStarsPayload(pq.invoice_payload);
+    const plan = parsed ? getProPlan(parsed.planId) : undefined;
+    const valid = Boolean(
+      parsed && plan && pq.currency === 'XTR' && pq.total_amount === plan.stars_price,
+    );
+    if (botApi.answerPreCheckoutQuery) {
+      await botApi.answerPreCheckoutQuery({
+        pre_checkout_query_id: pq.id,
+        ok: valid,
+        ...(valid ? {} : { error_message: 'To‘lov ma’lumotlari yaroqsiz. Qayta urinib ko‘ring.' }),
+      });
+    }
+    return {
+      handled: true,
+      kind: 'pre_checkout_query',
+      action: valid ? 'stars:pre_checkout_ok' : 'stars:pre_checkout_rejected',
+    };
+  }
 
   if (update.message?.chat?.id && update.message.from) {
     const user = await upsertBotUser(db, update.message.from, nowIso);
     if (!user) return { handled: false, ignored: true };
     const chatId = update.message.chat.id;
+
+    // 2. Telegram Stars Successful Payment fulfillment (idempotent via charge_id)
+    if (update.message.successful_payment) {
+      const sp = update.message.successful_payment;
+      const parsed = parseStarsPayload(sp.invoice_payload);
+      const plan = parsed ? getProPlan(parsed.planId) : undefined;
+      if (parsed && plan && sp.currency === 'XTR' && sp.total_amount === plan.stars_price) {
+        const billingRepo = createBillingRepository(db);
+        const inserted = await billingRepo.recordPaymentIdempotent({
+          id: crypto.randomUUID(),
+          userId: parsed.userId,
+          provider: 'telegram_stars',
+          planId: plan.id,
+          currency: sp.currency,
+          amount: sp.total_amount,
+          daysGranted: plan.duration_days,
+          telegramChargeId: sp.telegram_payment_charge_id,
+          invoicePayload: sp.invoice_payload,
+          now: nowIso,
+        });
+        if (inserted) {
+          await createUserRepository(db).extendProDays(parsed.userId, plan.duration_days, nowIso);
+        }
+        await botApi.sendMessage({
+          chat_id: chatId,
+          text: [
+            `👑 Rahmat, ${user.first_name}! To‘lovingiz muvaffaqiyatli qabul qilindi.`,
+            '',
+            `✅ ${plan.title} (${plan.duration_days} kun) faollashtirildi!`,
+            'Endi cheksiz maqsadlar va cheksiz Gemini AI murabbiydan foydalanishingiz mumkin 🚀',
+          ].join('\n'),
+          reply_markup: mainKeyboard(miniAppUrl),
+        });
+        return {
+          handled: true,
+          kind: 'message',
+          action: 'stars:successful_payment',
+          user_id: user.id,
+        };
+      }
+    }
+
     const { command, args } = parseCommand(update.message.text);
     const goalRepo = createGoalRepository(db);
     const checkInRepo = createCheckInRepository(db);
+
+    if (command === '/myid') {
+      await botApi.sendMessage({
+        chat_id: chatId,
+        text: `🆔 Sizning Telegram ID raqamingiz: ${user.telegram_id}\n\nAgar karta/Click orqali GOALY PRO olayotgan bo‘lsangiz, shu raqamni adminga yuboring.`,
+      });
+      return { handled: true, kind: 'message', action: '/myid', user_id: user.id };
+    }
+
+    if (command === '/admin') {
+      if (!isAdminTelegramId(user.telegram_id, adminTelegramIds)) {
+        await botApi.sendMessage({
+          chat_id: chatId,
+          text: '⛔ Bu buyruq faqat loyiha egasi (admin) uchun mavjud.',
+        });
+        return { handled: true, kind: 'message', action: '/admin:denied', user_id: user.id };
+      }
+      const { date } = getLocalDateParts(now, 'Asia/Tashkent');
+      const s = await createBillingRepository(db).getAdminDashboardStats(date, nowIso);
+      const topLines =
+        s.top_goals.length > 0
+          ? s.top_goals.map((g, i) => `   ${i + 1}. ${g.title} (${g.count} ta)`).join('\n')
+          : '   Hali maqsadlar yo‘q';
+      await botApi.sendMessage({
+        chat_id: chatId,
+        text: [
+          `📊 ${APP_NAME} — FOUNDER ADMIN (${date})`,
+          '',
+          `👥 Jami foydalanuvchilar: ${s.total_users} (bugun +${s.new_today})`,
+          `🔥 Bugun faol (DAU): ${s.dau_today}`,
+          `👑 Faol PRO foydalanuvchilar: ${s.pro_users}`,
+          `💳 To‘lovlar: ${s.payments_count} ta (⭐ ${s.total_stars} Stars)`,
+          '',
+          `🎯 Faol maqsadlar: ${s.active_goals}`,
+          `📓 Kundalik sahifalar: ${s.diary_entries}`,
+          `🤝 Challenge’lar: ${s.challenges}`,
+          `🎁 Referrallar: ${s.referrals}`,
+          '',
+          '🏆 TOP-5 mashhur rejalar:',
+          topLines,
+          '',
+          '⚙️ Admin buyruqlari:',
+          '/grantpro <telegram_id> <kun> — PRO yoqish',
+          '/revokepro <telegram_id> — PRO o‘chirish',
+        ].join('\n'),
+      });
+      return { handled: true, kind: 'message', action: '/admin', user_id: user.id };
+    }
+
+    if (command === '/grantpro') {
+      if (!isAdminTelegramId(user.telegram_id, adminTelegramIds)) {
+        await botApi.sendMessage({ chat_id: chatId, text: '⛔ Ruxsat yo‘q.' });
+        return { handled: true, kind: 'message', action: '/grantpro:denied', user_id: user.id };
+      }
+      const tokens = args.split(/\s+/).filter(Boolean);
+      const targetTgId = Number(tokens[0]);
+      const days = tokens[1] ? Number(tokens[1]) : 30;
+      if (!Number.isSafeInteger(targetTgId) || targetTgId <= 0 || !Number.isInteger(days) || days < 1 || days > 3650) {
+        await botApi.sendMessage({
+          chat_id: chatId,
+          text: 'Foydalanish: /grantpro <telegram_id> <kun>\nMasalan: /grantpro 123456789 30',
+        });
+        return { handled: true, kind: 'message', action: '/grantpro:usage', user_id: user.id };
+      }
+      const userRepo = createUserRepository(db);
+      const targetRow = await userRepo.findByTelegramId(targetTgId);
+      if (!targetRow) {
+        await botApi.sendMessage({
+          chat_id: chatId,
+          text: `❌ Telegram ID ${targetTgId} bazada topilmadi. Avval foydalanuvchi botga /start bosishi kerak.`,
+        });
+        return { handled: true, kind: 'message', action: '/grantpro:not_found', user_id: user.id };
+      }
+      const targetId = String(targetRow.id);
+      const updated = await userRepo.extendProDays(targetId, days, nowIso);
+      await createBillingRepository(db).recordPaymentIdempotent({
+        id: crypto.randomUUID(),
+        userId: targetId,
+        provider: 'manual_admin',
+        planId: days >= 300 ? 'pro_yearly' : 'pro_monthly',
+        currency: 'UZS',
+        amount: 0,
+        daysGranted: days,
+        telegramChargeId: null,
+        invoicePayload: `admin:${user.telegram_id}:${days}`,
+        now: nowIso,
+      });
+      try {
+        await botApi.sendMessage({
+          chat_id: targetTgId,
+          text: `👑 Tabriklaymiz! Sizga +${days} kun GOALY PRO faollashtirildi!\n\nEndi cheksiz maqsadlar va cheksiz AI murabbiydan foydalanishingiz mumkin 🚀`,
+          reply_markup: mainKeyboard(miniAppUrl),
+        });
+      } catch {
+        // Non-fatal if user blocked bot
+      }
+      await botApi.sendMessage({
+        chat_id: chatId,
+        text: `✅ ${String(targetRow.first_name)} (${targetTgId}) uchun +${days} kun GOALY PRO yoqildi!\nAmal qilish muddati: ${String(updated?.pro_until ?? '').slice(0, 10)}`,
+      });
+      return { handled: true, kind: 'message', action: '/grantpro', user_id: user.id };
+    }
+
+    if (command === '/revokepro') {
+      if (!isAdminTelegramId(user.telegram_id, adminTelegramIds)) {
+        await botApi.sendMessage({ chat_id: chatId, text: '⛔ Ruxsat yo‘q.' });
+        return { handled: true, kind: 'message', action: '/revokepro:denied', user_id: user.id };
+      }
+      const targetTgId = Number(args.trim());
+      if (!Number.isSafeInteger(targetTgId) || targetTgId <= 0) {
+        await botApi.sendMessage({ chat_id: chatId, text: 'Foydalanish: /revokepro <telegram_id>' });
+        return { handled: true, kind: 'message', action: '/revokepro:usage', user_id: user.id };
+      }
+      const userRepo = createUserRepository(db);
+      const targetRow = await userRepo.findByTelegramId(targetTgId);
+      if (!targetRow) {
+        await botApi.sendMessage({ chat_id: chatId, text: `❌ Telegram ID ${targetTgId} topilmadi.` });
+        return { handled: true, kind: 'message', action: '/revokepro:not_found', user_id: user.id };
+      }
+      await userRepo.revokePro(String(targetRow.id), nowIso);
+      await botApi.sendMessage({
+        chat_id: chatId,
+        text: `✅ ${String(targetRow.first_name)} (${targetTgId}) uchun GOALY PRO to‘xtatildi.`,
+      });
+      return { handled: true, kind: 'message', action: '/revokepro', user_id: user.id };
+    }
 
     if (command === '/start') {
       let deepLinkBanner = '';

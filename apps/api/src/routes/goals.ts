@@ -26,6 +26,7 @@ import {
 } from '../db/repositories.js';
 import { resolvePlanningEngine } from '../domain/planner.js';
 import { resolveGeminiClient } from './ai.js';
+import { FREE_MAX_ACTIVE_GOALS } from './billing.js';
 import {
   computeGoalMetrics,
   computeGoalTodayProgress,
@@ -108,6 +109,25 @@ goalRoutes.post('/goals', async (c) => {
     return apiError(c, 400, 'VALIDATION_ERROR', 'Maqsad ma’lumotlari noto‘g‘ri.', zodDetails(parsed.error));
   }
 
+  const user = c.get('authUser');
+  const db = getD1Database(c.env);
+  const goalRepo = createGoalRepository(db);
+  const milestoneRepo = createMilestoneRepository(db);
+  const taskRepo = createTaskRepository(db);
+
+  if (!user.is_pro) {
+    const existingGoals = await goalRepo.listAllNonArchivedForUser(user.id);
+    const activeCount = existingGoals.filter((g) => String(g.status) === 'active').length;
+    if (activeCount >= FREE_MAX_ACTIVE_GOALS) {
+      return apiError(
+        c,
+        403,
+        'PRO_REQUIRED',
+        `Bepul tarifda ko‘pi bilan ${FREE_MAX_ACTIVE_GOALS} ta faol maqsad bo‘lishi mumkin. Cheksiz maqsadlar uchun GOALY PRO’ga o‘ting yoki 3 ta do‘st taklif qiling!`,
+      );
+    }
+  }
+
   const data = parsed.data;
   const planGoalInput = {
     title: data.title,
@@ -176,13 +196,8 @@ goalRoutes.post('/goals', async (c) => {
     }
   }
 
-  const user = c.get('authUser');
-  const db = getD1Database(c.env);
   const now = new Date().toISOString();
   const goalId = crypto.randomUUID();
-  const goalRepo = createGoalRepository(db);
-  const milestoneRepo = createMilestoneRepository(db);
-  const taskRepo = createTaskRepository(db);
 
   const createdGoalRow = await goalRepo.create({
     id: goalId,

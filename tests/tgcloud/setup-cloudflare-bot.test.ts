@@ -94,7 +94,7 @@ describe('tools/setup-cloudflare-bot', () => {
     expect(calls[0]?.body).toEqual({
       url: 'https://goaly-api.example.workers.dev/api/v1/telegram/webhook',
       secret_token: VALID_ENV.TELEGRAM_WEBHOOK_SECRET,
-      allowed_updates: ['message', 'callback_query'],
+      allowed_updates: ['message', 'callback_query', 'pre_checkout_query'],
       drop_pending_updates: false,
     });
     expect(calls[1]?.body).toEqual({ commands: TELEGRAM_BOT_COMMANDS });

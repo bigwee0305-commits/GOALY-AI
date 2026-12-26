@@ -3,9 +3,12 @@ import type {
   AiCoachResponse,
   AiGoalInterviewRequest,
   AiGoalInterviewResponse,
+  BillingPlansResponse,
   ClaimReferralRequest,
   ClaimReferralResponse,
   CreateChallengeRequest,
+  CreateStarsInvoiceRequest,
+  CreateStarsInvoiceResponse,
   DeleteDiaryEntryResponse,
   DiaryPinStatusResponse,
   GrowthSummaryResponse,
@@ -69,6 +72,8 @@ export const ENDPOINT_NAMES = {
   checkInChallenge: 'checkInChallenge',
   nudgeChallenge: 'nudgeChallenge',
   leaveChallenge: 'leaveChallenge',
+  getBillingPlans: 'getBillingPlans',
+  createStarsInvoice: 'createStarsInvoice',
 } as const;
 
 export interface GetProfileResponse {
@@ -102,6 +107,8 @@ export interface EndpointInputMap {
   checkInChallenge: { challenge_id: string };
   nudgeChallenge: { challenge_id: string } & NudgeChallengeRequest;
   leaveChallenge: { challenge_id: string };
+  getBillingPlans: Record<string, never>;
+  createStarsInvoice: CreateStarsInvoiceRequest;
 }
 
 export interface EndpointResultMap {
@@ -131,6 +138,8 @@ export interface EndpointResultMap {
   checkInChallenge: MutateChallengeResponse;
   nudgeChallenge: NudgeChallengeResponse;
   leaveChallenge: LeaveChallengeResponse;
+  getBillingPlans: BillingPlansResponse;
+  createStarsInvoice: CreateStarsInvoiceResponse;
 }
 
 export type EndpointName = keyof EndpointInputMap;

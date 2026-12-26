@@ -1,15 +1,23 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import type { GrowthSummaryResponse } from '@goaly/shared';
+import type { GrowthSummaryResponse, UserPublic } from '@goaly/shared';
 import { getUserFacingErrorMessage } from '../api/errors.js';
 import { api } from '../api/index.js';
 import { hapticImpact, hapticNotification, hapticSelection } from '../session/telegram-runtime.js';
+import { ProUpgradeSheet } from './ProUpgradeSheet.js';
 import { useToast } from './Toast.js';
 import { Badge, Button, Input, Skeleton } from './ui.js';
 
-export function ReferralProCard() {
+export function ReferralProCard({
+  profile,
+  onProfileUpdated,
+}: {
+  profile: UserPublic;
+  onProfileUpdated?: (updated: UserPublic) => void;
+}) {
   const { showToast } = useToast();
   const [summary, setSummary] = useState<GrowthSummaryResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [claimOpen, setClaimOpen] = useState(false);
   const [codeInput, setCodeInput] = useState('');
   const [claiming, setClaiming] = useState(false);
@@ -127,14 +135,38 @@ export function ReferralProCard() {
         </strong>
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
-        <Button onClick={shareInvite} size="sm" variant="primary">
-          ✈️ Do‘stga yuborish
+      <div className="space-y-2">
+        <Button
+          fullWidth
+          onClick={() => {
+            hapticImpact('light');
+            setUpgradeOpen(true);
+          }}
+          size="sm"
+          variant="primary"
+        >
+          {summary.is_pro ? '👑 GOALY PRO muddatini uzaytirish' : '👑 GOALY PRO sotib olish (Stars / Karta)'}
         </Button>
-        <Button onClick={() => void copyInvite()} size="sm" variant="secondary">
-          📋 Havolani nusxalash
-        </Button>
+        <div className="grid grid-cols-2 gap-2">
+          <Button onClick={shareInvite} size="sm" variant="secondary">
+            ✈️ Do‘stga yuborish
+          </Button>
+          <Button onClick={() => void copyInvite()} size="sm" variant="secondary">
+            📋 Havola nusxalash
+          </Button>
+        </div>
       </div>
+
+      {upgradeOpen && (
+        <ProUpgradeSheet
+          onClose={() => setUpgradeOpen(false)}
+          onProActivated={(updated) => {
+            onProfileUpdated?.(updated);
+            void api.getGrowthSummary().then(setSummary).catch(() => {});
+          }}
+          profile={profile}
+        />
+      )}
 
       <div>
         <button

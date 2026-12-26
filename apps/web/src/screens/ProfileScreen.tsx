@@ -207,7 +207,7 @@ export function ProfileScreen({
       <div className="grid gap-5 lg:grid-cols-12 lg:items-start">
         {/* Appearance & Account Summary */}
         <div className="space-y-5 lg:col-span-5">
-          <ReferralProCard />
+          <ReferralProCard onProfileUpdated={onProfileUpdated} profile={profile} />
 
           <section className="goaly-card">
             <div className="mb-4 flex items-center gap-3">

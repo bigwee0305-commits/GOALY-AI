@@ -1394,6 +1394,55 @@ export function createMockAdapter(options: MockAdapterOptions = {}): EndpointTra
         return { id: challenge_id, left: true } as unknown as EndpointResult<Name>;
       }
 
+      if (name === 'getBillingPlans') {
+        const proUntil =
+          proDaysLeft > 0 ? new Date(Date.now() + proDaysLeft * 86_400_000).toISOString() : null;
+        return {
+          is_pro: proDaysLeft > 0,
+          pro_until: proUntil,
+          pro_days_left: proDaysLeft,
+          free_limits: { max_active_goals: 5, max_daily_ai_requests: 5 },
+          usage: {
+            active_goals_count: goals.filter((g) => g.status === 'active').length,
+            today_ai_requests: 1,
+          },
+          stars_enabled: true,
+          support_username: 'goaly_support',
+          plans: [
+            {
+              id: 'pro_monthly',
+              title: 'GOALY PRO — 1 oy',
+              duration_days: 30,
+              stars_price: 150,
+              uzs_price_label: '29 000 so‘m',
+              badge: 'Ommabop',
+            },
+            {
+              id: 'pro_yearly',
+              title: 'GOALY PRO — 1 yil',
+              duration_days: 365,
+              stars_price: 990,
+              uzs_price_label: '199 000 so‘m',
+              badge: '45% tejash',
+            },
+          ],
+        } as unknown as EndpointResult<Name>;
+      }
+
+      if (name === 'createStarsInvoice') {
+        const { plan_id } = input as EndpointInput<'createStarsInvoice'>;
+        const yearly = plan_id === 'pro_yearly';
+        proDaysLeft += yearly ? 365 : 30;
+        const proUntil = new Date(Date.now() + proDaysLeft * 86_400_000).toISOString();
+        currentUser = { ...currentUser, is_pro: true, pro_until: proUntil };
+        return {
+          plan_id,
+          invoice_url: `https://t.me/$demo_${plan_id}`,
+          stars_price: yearly ? 990 : 150,
+          duration_days: yearly ? 365 : 30,
+        } as unknown as EndpointResult<Name>;
+      }
+
       throw createEndpointClientError('unknown', `Unknown mock endpoint: ${String(name)}.`);
     },
   };

@@ -3932,3 +3932,21 @@
   font-weight: 700;
   opacity: 0.78;
 }
+
+.goaly-plan-option {
+  text-align: left;
+  padding: 14px;
+  border-radius: 20px;
+  border: 2px solid var(--goaly-border-default);
+  background: var(--goaly-surface);
+  color: var(--goaly-text);
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.12s ease;
+}
+
+.goaly-plan-option.active {
+  border-color: var(--goaly-violet-main);
+  background: var(--goaly-lilac);
+  color: var(--goaly-lilac-text);
+  transform: translateY(-1px);
+}

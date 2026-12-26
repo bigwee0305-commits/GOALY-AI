@@ -60,6 +60,7 @@ telegramWebhookRoutes.post('/telegram/webhook', async (c) => {
     botApi,
     miniAppUrl: c.env.MINI_APP_URL ?? null,
     geminiClient,
+    adminTelegramIds: c.env.ADMIN_TELEGRAM_IDS ?? null,
   });
 
   return c.json({ ok: true, data: result }, 200);
